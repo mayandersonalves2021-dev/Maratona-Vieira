@@ -1,9 +1,12 @@
 import {
+  MODULOS,
+  STATUS_CHAMADO,
   escapeHtml,
   formatSlaRemaining,
   getModuloLabel,
   getNivelEscalonamentoLabel,
   getStatusMeta,
+  isChamadoEscalonado,
 } from '../utils/formatters.js';
 
 /**
@@ -17,28 +20,17 @@ function buildSetoresBadgesHtml(contagemPorSetor = []) {
   }
 
   return contagemPorSetor
-    .map(
-      (entry) => `
+    .map((entry) => {
+      const parsedQtd = Number(entry?.quantidade);
+      const qtd = Number.isFinite(parsedQtd) ? parsedQtd : 0;
+      return `
         <span class="badge-setor">
-          <span>${escapeHtml(entry.setor)}</span>
-          <span class="badge-setor__qtd">(${Number(entry.quantidade) || 1})</span>
+          <span>${escapeHtml(entry?.setor)}</span>
+          <span class="badge-setor__qtd">(${qtd})</span>
         </span>
-      `,
-    )
+      `;
+    })
     .join('');
-}
-
-const NIVEL_ENUM_MAP = {
-  N1_SUPERVISOR: 1,
-  N2_GERENCIA: 2,
-  N3_DIRETORIA: 3,
-};
-
-function resolveNivelNumero(nivelAtual) {
-  if (typeof nivelAtual === 'string' && NIVEL_ENUM_MAP[nivelAtual]) {
-    return NIVEL_ENUM_MAP[nivelAtual];
-  }
-  return Number(nivelAtual) || 1;
 }
 
 /**
@@ -48,11 +40,14 @@ function resolveNivelNumero(nivelAtual) {
  * @returns {string}
  */
 export function buildCardChamadoAgrupadoHtml(chamado, options = {}) {
-  const setores = Array.isArray(chamado.contagemPorSetor) ? chamado.contagemPorSetor : [];
+  const setores = Array.isArray(chamado.contagemPorSetor)
+    ? chamado.contagemPorSetor
+    : Array.isArray(chamado.setores)
+      ? chamado.setores
+      : [];
   const totalOcorrencias = Number(chamado.totalOcorrencias) || setores.reduce((acc, s) => acc + (Number(s.quantidade) || 0), 0) || 1;
-  const nivelAtual = resolveNivelNumero(chamado.nivelAtual);
-  const isMelhoria = chamado.modulo === 'MELHORIAS_CONTINUAS';
-  const isEscalonado = !isMelhoria && Boolean(chamado.escalonado || nivelAtual >= 2 || setores.length >= 2);
+  const isMelhoria = chamado.modulo === MODULOS.MELHORIAS_CONTINUAS;
+  const isEscalonado = isChamadoEscalonado(chamado);
 
   const statusMeta = getStatusMeta(chamado.status);
   const slaInfo = formatSlaRemaining(chamado.slaRestanteMinutos);
@@ -70,8 +65,10 @@ export function buildCardChamadoAgrupadoHtml(chamado, options = {}) {
             <span class="status-pill ${statusMeta.className}">${escapeHtml(statusMeta.label)}</span>
             ${
               isEscalonado
-                ? `<span class="status-pill status-pill--escalonado">Escalonado • ${escapeHtml(getNivelEscalonamentoLabel(nivelAtual))}</span>`
-                : `<span class="text-[11px] font-mono text-slate-500 px-2 py-0.5 rounded bg-slate-100">${escapeHtml(getNivelEscalonamentoLabel(nivelAtual))}</span>`
+                ? `<span class="status-pill status-pill--escalonado">Escalonado • ${escapeHtml(getNivelEscalonamentoLabel(chamado.nivelAtual))}</span>`
+                : isMelhoria
+                  ? ''
+                  : `<span class="text-[11px] font-mono text-slate-500 px-2 py-0.5 rounded bg-slate-100">${escapeHtml(getNivelEscalonamentoLabel(chamado.nivelAtual))}</span>`
             }
             ${
               options.showModuleLabel
@@ -80,9 +77,9 @@ export function buildCardChamadoAgrupadoHtml(chamado, options = {}) {
             }
           </div>
 
-          <h3 class="m-0 font-display font-bold text-base text-giro-petrol leading-snug break-words">
+          <h4 class="m-0 font-display font-bold text-base text-giro-petrol leading-snug break-words">
             ${escapeHtml(chamado.titulo)}
-          </h3>
+          </h4>
         </div>
 
         <div class="flex flex-col items-center shrink-0" title="Total de ocorrências / apoios agrupados">
@@ -105,7 +102,7 @@ export function buildCardChamadoAgrupadoHtml(chamado, options = {}) {
         </div>
 
         ${
-          !isMelhoria && chamado.status !== 'RESOLVIDO'
+          !isMelhoria && chamado.status !== STATUS_CHAMADO.RESOLVIDO
             ? `<span class="sla-chip ${slaInfo.urgent ? 'sla-chip--urgente' : ''}">${escapeHtml(slaInfo.text)}</span>`
             : ''
         }
