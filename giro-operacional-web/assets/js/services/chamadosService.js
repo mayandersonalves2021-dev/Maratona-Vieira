@@ -1,4 +1,4 @@
-import { getActiveSession, storage } from '../config/env.js';
+import { getActiveSession, storage, STORAGE_KEYS } from '../config/env.js';
 import {
   MODULOS,
   STATUS_CHAMADO,
@@ -7,7 +7,7 @@ import {
 import { apiRequest } from './apiClient.js';
 import { readMockChamados, writeMockChamados } from './ocorrenciasService.js';
 
-const MOCK_RECEITA_PROTEGIDA_KEY = 'giro_mock_receita_protegida';
+const MOCK_RECEITA_PROTEGIDA_KEY = STORAGE_KEYS.MOCK_RECEITA_PROTEGIDA;
 const RECEITA_PROTEGIDA_INICIAL = 42600.0;
 const HORAS_JANELA_DIA_BASE = 2.86;
 const LIDERANCA_PERFIS = new Set(['SUPERVISOR', 'GERENTE', 'DIRETOR']);
@@ -50,8 +50,18 @@ function extractSetores(chamado) {
 }
 
 function computeHorasEmAberto(chamado) {
-  if (chamado?.status === STATUS_CHAMADO.RESOLVIDO && Number.isFinite(Number(chamado?.horasCongeladas))) {
-    return Number(chamado.horasCongeladas);
+  const horasCongeladas = chamado?.horasCongeladas;
+  if (
+    chamado?.status === STATUS_CHAMADO.RESOLVIDO &&
+    horasCongeladas !== null &&
+    horasCongeladas !== undefined &&
+    typeof horasCongeladas !== 'boolean' &&
+    (typeof horasCongeladas !== 'string' || horasCongeladas.trim() !== '')
+  ) {
+    const numericHoras = Number(horasCongeladas);
+    if (Number.isFinite(numericHoras) && numericHoras > 0) {
+      return numericHoras;
+    }
   }
   const parsed = Date.parse(chamado?.criadoEm || '');
   if (!Number.isFinite(parsed)) {
@@ -138,9 +148,12 @@ export function calcularImpactoLocal(chamado) {
  * Atualiza o status de um chamado agrupado (PATCH /api/chamados/{id}/status).
  * Permitido apenas para SUPERVISOR, GERENTE ou DIRETOR.
  * @param {number|string} chamadoId
- * @param {{ novoStatus: string, observacaoResolucao?: string }} payload
+ * @param {{ novoStatus: string, observacaoResolucao?: string }} [payload]
  */
-export async function atualizarStatusChamado(chamadoId, { novoStatus, observacaoResolucao = '' }) {
+export async function atualizarStatusChamado(
+  chamadoId,
+  { novoStatus, observacaoResolucao = '' } = {},
+) {
   const cleanId = normalizeId(chamadoId);
   if (!cleanId) {
     throw new Error('Identificador do chamado é obrigatório.');
@@ -172,6 +185,10 @@ export async function atualizarStatusChamado(chamadoId, { novoStatus, observacao
         throw new Error('Este chamado já foi resolvido e não pode ser reaberto.');
       }
 
+      if (novoStatus === STATUS_CHAMADO.RESOLVIDO) {
+        chamado.horasCongeladas = computeHorasEmAberto(chamado);
+      }
+
       chamado.status = novoStatus;
 
       if (body.observacaoResolucao) {
@@ -180,7 +197,9 @@ export async function atualizarStatusChamado(chamadoId, { novoStatus, observacao
       }
 
       if (novoStatus === STATUS_CHAMADO.RESOLVIDO) {
-        chamado.horasCongeladas = computeHorasEmAberto(chamado);
+        if (chamado.modulo === MODULOS.MELHORIAS_CONTINUAS) {
+          chamado.statusMelhoria = 'Implementada';
+        }
         const impacto = calcularImpactoLocal(chamado);
         chamado.slaRestanteMinutos = 0;
         chamado.escalonado = isChamadoEscalonado(chamado);
@@ -196,8 +215,9 @@ export async function atualizarStatusChamado(chamadoId, { novoStatus, observacao
 /**
  * Consulta o impacto financeiro estimado de um chamado (GET /api/chamados/{id}/impacto).
  * @param {number|string} chamadoId
+ * @param {{ signal?: AbortSignal }} [options]
  */
-export async function buscarImpactoChamado(chamadoId) {
+export async function buscarImpactoChamado(chamadoId, { signal } = {}) {
   const cleanId = normalizeId(chamadoId);
   if (!cleanId) {
     throw new Error('Identificador do chamado é obrigatório.');
@@ -205,6 +225,7 @@ export async function buscarImpactoChamado(chamadoId) {
 
   return apiRequest(`/chamados/${encodeURIComponent(cleanId)}/impacto`, {
     method: 'GET',
+    signal,
     mockHandler: () => {
       const session = getActiveSession();
       if (!LIDERANCA_PERFIS.has(session.perfil)) {
