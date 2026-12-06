@@ -81,8 +81,6 @@ export function setActiveSector(sectorName) {
   storage.setItem('giro_setor', sectorObj.nome);
   storage.setItem('giro_token', sectorObj.token);
   storage.setItem('giro_usuario_nome', sectorObj.usuarioNome);
-  if (!storage.getItem('giro_perfil')) {
-    storage.setItem('giro_perfil', 'COLABORADOR');
-  }
+  storage.setItem('giro_perfil', 'COLABORADOR');
   return getActiveSession();
 }
