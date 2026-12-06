@@ -15,10 +15,7 @@ import {
 import { readMockChamados } from './ocorrenciasService.js';
 
 const EXECUTIVO_PERFIS = new Set(['GERENTE', 'DIRETOR']);
-const MODULOS_OPERACIONAIS = new Set([
-  MODULOS.LOGISTICA_INSUMOS,
-  MODULOS.SUPORTE_OPERACIONAL,
-]);
+const VALID_MODULOS = new Set(Object.values(MODULOS));
 
 function parseFiniteNumber(value) {
   if (
@@ -195,10 +192,10 @@ export async function buscarDashboardExecutivo({ signal } = {}) {
       }
 
       const chamados = readMockChamados();
-      const operacionais = chamados.filter((item) => MODULOS_OPERACIONAIS.has(item.modulo));
+      const visiveis = chamados.filter((item) => VALID_MODULOS.has(item.modulo));
 
       const enriquecidos = sortDashboardChamados(
-        operacionais.map((chamado) => {
+        visiveis.map((chamado) => {
           const impacto = calcularImpactoLocal(chamado);
           return {
             ...chamado,
