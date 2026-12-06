@@ -1,9 +1,26 @@
 import { renderListaImpactoFinanceiro } from '../components/cardImpactoFinanceiro.js';
+import { renderListaJornais } from '../components/cardJornal.js';
+import {
+  closeModalJornal,
+  initModalJornal,
+  openJornalFormModal,
+  openJornalLeituraModal,
+  openJornalPosResolucaoModal,
+} from '../components/modalJornal.js';
 import { initToast, showToast } from '../components/toastFeedback.js';
 import { getActiveSession, updateRemoteSessionContext } from '../config/env.js';
 import { getApiMode } from '../services/apiClient.js';
 import { atualizarStatusChamado } from '../services/chamadosService.js';
 import { buscarDashboardExecutivo } from '../services/dashboardService.js';
+import {
+  comprimirImagemArquivo,
+  criarJornal,
+  editarJornal,
+  listarJornais,
+  marcarJornalComoLido,
+  obterJornalPorId,
+  podeGerenciarJornal,
+} from '../services/jornalService.js';
 import { buscarContextoUsuario } from '../services/ocorrenciasService.js';
 import {
   MODULOS,
@@ -110,10 +127,16 @@ export async function syncUserContext() {
 export function renderRestrictedAccess(session = currentSessionState) {
   const dashboardContent = document.getElementById('gerencia-dashboard-content');
   const restrictedSection = document.getElementById('gerencia-acesso-restrito');
+  const novoJornalBtn = document.getElementById('btn-gerencia-novo-jornal');
   const target =
     restrictedSection ||
     document.getElementById('gerencia-lista-chamados') ||
     document.getElementById('gerencia-main');
+
+  if (novoJornalBtn) {
+    novoJornalBtn.classList.add('hidden');
+    novoJornalBtn.hidden = true;
+  }
 
   if (dashboardContent && restrictedSection) {
     dashboardContent.classList.add('hidden');
@@ -199,6 +222,104 @@ function updateChamadosCountBadge(total) {
 
   const unit = total === 1 ? 'chamado' : 'chamados';
   countEl.textContent = `${total} ${unit}`;
+}
+
+function updateJornaisCountBadge(total) {
+  const countEl = document.getElementById('gerencia-jornal-count');
+  if (!countEl) return;
+
+  const unit = total === 1 ? 'publicação' : 'publicações';
+  countEl.textContent = `${total} ${unit}`;
+}
+
+/**
+ * Renderiza a lista de publicações do Jornal da Loja no painel gerencial.
+ * @returns {Array<object>}
+ */
+export function renderGerenciaJornais() {
+  const listEl = document.getElementById('gerencia-lista-jornais');
+  const jornais = listarJornais({ usuarioId: currentSessionState.usuarioId });
+
+  updateJornaisCountBadge(jornais.length);
+
+  if (!listEl) return jornais;
+
+  renderListaJornais(listEl, jornais, {
+    canEdit: podeGerenciarJornal(currentSessionState.perfil),
+    emptyMessage: 'Nenhuma publicação no Jornal da Loja no momento.',
+  });
+
+  return jornais;
+}
+
+function handleSaveJornal(payload) {
+  const isEdit = payload?.mode === 'edit' && Boolean(payload?.id);
+  const jornalData = {
+    titulo: payload?.titulo,
+    descricao: payload?.descricao,
+    fotoDataUrl: payload?.fotoDataUrl || '',
+    origem: payload?.origem || null,
+  };
+
+  try {
+    if (isEdit) {
+      editarJornal(payload.id, jornalData);
+    } else {
+      criarJornal(jornalData);
+    }
+  } catch (error) {
+    showToast({
+      title: 'Não foi possível salvar publicação',
+      message: error?.message || 'Verifique os dados informados e tente novamente.',
+      type: 'error',
+    });
+    return;
+  }
+
+  closeModalJornal();
+  showToast({
+    title: isEdit ? 'Publicação atualizada' : 'Publicado no Jornal',
+    message: isEdit
+      ? 'As alterações do comunicado foram salvas no Jornal da Loja.'
+      : 'Comunicado publicado e disponível para toda a equipe.',
+    type: 'success',
+  });
+  renderGerenciaJornais();
+}
+
+function handleRequestEditJornal(jornal) {
+  if (!jornal) return;
+
+  const latestJornal =
+    obterJornalPorId(jornal.id, { usuarioId: currentSessionState.usuarioId }) || jornal;
+  openJornalFormModal({
+    mode: 'edit',
+    jornal: latestJornal,
+    chamadosDisponiveis: cachedDashboardChamados,
+  });
+}
+
+function handleConfirmPromptCreateJornal(chamado) {
+  const setoresArr = Array.isArray(chamado?.contagemPorSetor)
+    ? chamado.contagemPorSetor
+    : Array.isArray(chamado?.setores)
+      ? chamado.setores
+      : [];
+  const origemPreset = {
+    chamadoId: chamado?.id ?? null,
+    titulo: chamado?.titulo || '',
+    modulo: chamado?.modulo || '',
+    setores: setoresArr
+      .map((s) => (typeof s === 'string' ? s : s?.setor))
+      .filter(Boolean),
+    urgenciaSupervisor: Boolean(chamado?.urgenciaSupervisor),
+  };
+
+  openJornalFormModal({
+    mode: 'create',
+    origemPreset,
+    chamadosDisponiveis: cachedDashboardChamados,
+  });
 }
 
 /**
@@ -338,6 +459,9 @@ export async function handleStatusActionClick(button) {
   const observacaoInput = document.getElementById('gerencia-observacao-resolucao');
   const observacaoResolucao = String(observacaoInput?.value || '').trim();
   const submittedObs = observacaoResolucao;
+  const resolvedTarget = cachedDashboardChamados.find(
+    (c) => String(c.id) === String(chamadoId),
+  );
 
   setCardButtonsDisabled(cardEl, true, button);
 
@@ -365,6 +489,22 @@ export async function handleStatusActionClick(button) {
   });
 
   await safeReloadDashboardAfterMutation(cardEl, button);
+
+  if (novoStatus === STATUS_CHAMADO.RESOLVIDO) {
+    const promptChamado = resolvedTarget
+      ? {
+          ...resolvedTarget,
+          motivoUrgencia:
+            resolvedTarget.motivoUrgencia || resolvedTarget.urgenciaInfo?.motivo || '',
+        }
+      : {
+          id: chamadoId,
+          titulo: 'Chamado resolvido',
+          modulo: MODULOS.LOGISTICA_INSUMOS,
+          contagemPorSetor: [],
+        };
+    openJornalPosResolucaoModal(promptChamado);
+  }
 }
 
 function bindFilterControls() {
@@ -386,6 +526,7 @@ function bindRefreshButton() {
   if (refreshBtn.dataset) refreshBtn.dataset.bound = 'true';
 
   refreshBtn.addEventListener('click', () => {
+    renderGerenciaJornais();
     loadDashboardData().catch((error) => {
       showToast({
         title: 'Erro ao atualizar painel',
@@ -409,10 +550,63 @@ function bindStatusActions() {
   });
 }
 
+function bindNovoJornalButton() {
+  const novoJornalBtn = document.getElementById('btn-gerencia-novo-jornal');
+  if (!novoJornalBtn || novoJornalBtn.dataset?.bound === 'true') return;
+  if (novoJornalBtn.dataset) novoJornalBtn.dataset.bound = 'true';
+
+  novoJornalBtn.addEventListener('click', () => {
+    openJornalFormModal({
+      mode: 'create',
+      chamadosDisponiveis: cachedDashboardChamados,
+    });
+  });
+}
+
+function bindGerenciaJornalActions() {
+  const listEl = document.getElementById('gerencia-lista-jornais');
+  if (!listEl || listEl.dataset?.bound === 'true') return;
+  if (listEl.dataset) listEl.dataset.bound = 'true';
+
+  listEl.addEventListener('click', (event) => {
+    const editBtn = event.target?.closest('.js-btn-editar-jornal');
+    if (editBtn) {
+      event.stopPropagation();
+      const jornalId = editBtn.dataset?.jornalId;
+      const jornal = obterJornalPorId(jornalId, { usuarioId: currentSessionState.usuarioId });
+      if (jornal) {
+        openJornalFormModal({
+          mode: 'edit',
+          jornal,
+          chamadosDisponiveis: cachedDashboardChamados,
+        });
+      }
+      return;
+    }
+
+    const readTrigger =
+      event.target?.closest('.js-btn-ler-jornal') ||
+      event.target?.closest('.card-jornal[data-jornal-id]');
+    if (!readTrigger) return;
+
+    const jornalId = readTrigger.dataset?.jornalId;
+    const jornal = obterJornalPorId(jornalId, { usuarioId: currentSessionState.usuarioId });
+    if (!jornal) return;
+
+    openJornalLeituraModal(jornal, {
+      canEdit: podeGerenciarJornal(currentSessionState.perfil),
+    });
+    marcarJornalComoLido(jornal.id, currentSessionState.usuarioId);
+    renderGerenciaJornais();
+  });
+}
+
 function bindEvents() {
   bindFilterControls();
   bindRefreshButton();
   bindStatusActions();
+  bindNovoJornalButton();
+  bindGerenciaJornalActions();
 }
 
 /**
@@ -460,6 +654,7 @@ export async function initGerenciaPage() {
   try {
     await loadPartials([
       { target: '#header-container', path: 'partials/header.html' },
+      { target: '#modal-jornal-container', path: 'partials/modalJornal.html' },
       { target: '#toast-container', path: 'partials/toast.html' },
     ]);
 
@@ -472,7 +667,21 @@ export async function initGerenciaPage() {
       return;
     }
 
+    const novoJornalBtn = document.getElementById('btn-gerencia-novo-jornal');
+    if (novoJornalBtn) {
+      novoJornalBtn.classList.remove('hidden');
+      novoJornalBtn.hidden = false;
+    }
+
+    initModalJornal({
+      onSave: handleSaveJornal,
+      onRequestEdit: handleRequestEditJornal,
+      onConfirmPromptCreate: handleConfirmPromptCreateJornal,
+      compressImage: comprimirImagemArquivo,
+    });
+
     bindEvents();
+    renderGerenciaJornais();
     await loadDashboardData();
   } catch (error) {
     renderBootErrorFallback(error);

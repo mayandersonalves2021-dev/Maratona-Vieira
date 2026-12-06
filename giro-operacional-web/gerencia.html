@@ -29,6 +29,14 @@
             Compare a perda diária estimada no PDV com o custo de reposição e priorize os chamados escalonados em N2/N3.
           </p>
         </div>
+
+        <button
+          id="btn-gerencia-novo-jornal"
+          type="button"
+          class="btn-giro btn-giro--primary btn-giro--sm whitespace-nowrap self-start md:self-center"
+        >
+          + Publicar no Jornal
+        </button>
       </section>
 
       <!-- Aviso exibido quando um perfil COLABORADOR acessa a visão gerencial -->
@@ -181,9 +189,33 @@
             </div>
           </div>
         </section>
+
+        <!-- Jornal da Loja — Comunicados à Equipe -->
+        <section id="gerencia-jornal-section" aria-label="Jornal da Loja" class="space-y-4 pt-2 border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="m-0 font-display font-bold text-lg text-giro-petrol">
+                Jornal da Loja — Comunicados à Equipe
+              </h2>
+              <p class="m-0 text-xs text-slate-600">
+                Acompanhe e edite os comunicados de melhorias e ocorrências resolvidas visíveis para todos os colaboradores.
+              </p>
+            </div>
+            <span
+              id="gerencia-jornal-count"
+              aria-live="polite"
+              class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700"
+            >
+              0 publicações
+            </span>
+          </div>
+
+          <div id="gerencia-lista-jornais" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
       </div>
     </main>
 
+    <div id="modal-jornal-container"></div>
     <div id="toast-container"></div>
 
     <script type="module" src="assets/js/pages/gerenciaPage.js"></script>
