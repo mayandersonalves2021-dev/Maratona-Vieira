@@ -70,6 +70,10 @@ const DEFAULT_MOCK_CHAMADOS = [
   },
 ];
 
+function cloneDefaultChamados() {
+  return JSON.parse(JSON.stringify(DEFAULT_MOCK_CHAMADOS));
+}
+
 /**
  * Lê e inicializa o armazenamento local de chamados para o modo fallback.
  * @returns {Array<object>}
@@ -77,7 +81,7 @@ const DEFAULT_MOCK_CHAMADOS = [
 export function readMockChamados() {
   const raw = storage.getItem(MOCK_CHAMADOS_KEY);
   if (!raw) {
-    const initial = structuredClone(DEFAULT_MOCK_CHAMADOS);
+    const initial = cloneDefaultChamados();
     storage.setItem(MOCK_CHAMADOS_KEY, JSON.stringify(initial));
     return initial;
   }
@@ -86,7 +90,7 @@ export function readMockChamados() {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
-    const fallback = structuredClone(DEFAULT_MOCK_CHAMADOS);
+    const fallback = cloneDefaultChamados();
     storage.setItem(MOCK_CHAMADOS_KEY, JSON.stringify(fallback));
     return fallback;
   }
@@ -169,6 +173,9 @@ export async function registrarOcorrencia({ modulo, itemChave, titulo, observaca
   }
 
   const normalizedKey = itemChave ? normalizeItemKey(itemChave) : normalizeItemKey(cleanTitle);
+  if (!normalizedKey) {
+    throw new Error('Informe um título válido contendo letras ou números.');
+  }
   const requestBody = {
     modulo,
     itemChave: normalizedKey,
@@ -192,6 +199,7 @@ export async function registrarOcorrencia({ modulo, itemChave, titulo, observaca
 
       if (existing) {
         existing.totalOcorrencias += 1;
+        existing.contagemPorSetor = existing.contagemPorSetor || [];
         const sectorEntry = existing.contagemPorSetor.find(
           (entry) => entry.setor === session.setorNome,
         );
@@ -207,7 +215,10 @@ export async function registrarOcorrencia({ modulo, itemChave, titulo, observaca
           existing.observacoes.push(`${session.setorNome}: ${requestBody.observacao}`);
         }
 
-        if (existing.contagemPorSetor.length >= 2) {
+        if (
+          existing.modulo !== 'MELHORIAS_CONTINUAS' &&
+          existing.contagemPorSetor.length >= 2
+        ) {
           existing.nivelAtual = Math.max(existing.nivelAtual || 1, 2);
           existing.escalonado = true;
           if (existing.status === 'REPORTADO') {
