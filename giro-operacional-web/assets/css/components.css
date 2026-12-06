@@ -1,0 +1,258 @@
+/* Cards agrupados por ocorrência e destaque de escalonamento */
+.card-agrupado {
+  background-color: var(--giro-surface);
+  border: 1px solid var(--giro-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 1rem 1.125rem;
+  transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+
+.card-agrupado:hover {
+  box-shadow: var(--shadow-elevated);
+}
+
+.card-agrupado--escalonado {
+  border: 2px solid var(--giro-laranja);
+  background: linear-gradient(180deg, var(--giro-laranja-soft) 0%, var(--giro-surface) 38%);
+}
+
+/* Contador circular multi-setor (ex.: 1 -> 2) */
+.contador-circular {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 1rem;
+  background-color: var(--giro-petroleo-soft);
+  color: var(--giro-petroleo);
+  border: 1px solid var(--giro-petroleo-border);
+}
+
+.card-agrupado--escalonado .contador-circular {
+  background-color: var(--giro-laranja);
+  color: var(--giro-white);
+  border-color: var(--giro-laranja);
+}
+
+/* Badges de contagem por setor (ex.: Padaria (1), Frios (1)) */
+.badge-setor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: var(--giro-surface-alt);
+  color: var(--giro-petroleo);
+  border: 1px solid var(--giro-border);
+}
+
+.badge-setor__qtd {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--giro-laranja);
+}
+
+/* Badges de status transparente e nível SLA */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.status-pill--reportado {
+  background-color: var(--status-reportado-bg);
+  color: var(--status-reportado-text);
+}
+
+.status-pill--em-acao {
+  background-color: var(--status-em-acao-bg);
+  color: var(--status-em-acao-text);
+}
+
+.status-pill--resolvido {
+  background-color: var(--status-resolvido-bg);
+  color: var(--status-resolvido-text);
+}
+
+.status-pill--escalonado {
+  background-color: var(--giro-laranja-soft);
+  color: var(--giro-laranja-hover);
+  border: 1px solid var(--giro-laranja-border);
+}
+
+.sla-chip {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--giro-surface-alt);
+  color: var(--giro-text-muted);
+  border: 1px solid var(--giro-border);
+}
+
+.sla-chip--urgente {
+  background-color: var(--status-critico-bg);
+  color: var(--status-critico-text);
+  border-color: var(--status-critico-border);
+}
+
+/* Campos de formulário padronizados */
+.input-giro {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--giro-border-strong);
+  background-color: var(--giro-surface);
+  padding: 0.5rem 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--giro-text);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.input-giro:focus {
+  outline: none;
+  border-color: var(--giro-laranja);
+  box-shadow: 0 0 0 2px var(--giro-laranja-border);
+}
+
+/* Botões padrão Giro */
+.btn-giro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.125rem;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), opacity var(--transition-fast);
+}
+
+.btn-giro--sm {
+  padding: 0.375rem 0.625rem;
+  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+}
+
+.btn-giro:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-giro:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-giro--primary {
+  background-color: var(--giro-laranja);
+  color: var(--giro-white);
+}
+
+.btn-giro--primary:hover:not(:disabled) {
+  background-color: var(--giro-laranja-hover);
+}
+
+.btn-giro--petrol {
+  background-color: var(--giro-petroleo);
+  color: var(--giro-white);
+}
+
+.btn-giro--petrol:hover:not(:disabled) {
+  background-color: var(--giro-petroleo-hover);
+}
+
+.btn-giro--outline {
+  background-color: var(--giro-surface);
+  color: var(--giro-petroleo);
+  border-color: var(--giro-border-strong);
+}
+
+.btn-giro--outline:hover:not(:disabled) {
+  background-color: var(--giro-petroleo-soft);
+  border-color: var(--giro-petroleo);
+}
+
+/* Abas dos 4 módulos na central do colaborador */
+.tab-modulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--giro-text-muted);
+  background-color: var(--giro-surface);
+  border: 1px solid var(--giro-border);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.tab-modulo:not(.tab-modulo--active):hover {
+  border-color: var(--giro-petroleo);
+  color: var(--giro-petroleo);
+}
+
+.tab-modulo--active,
+.tab-modulo--active:hover {
+  background-color: var(--giro-petroleo);
+  color: var(--giro-white);
+  border-color: var(--giro-petroleo);
+  box-shadow: var(--shadow-card);
+}
+
+/* Toast flutuante */
+.giro-toast {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 60;
+  max-width: 24rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-md);
+  background-color: var(--giro-petroleo);
+  color: var(--giro-white);
+  box-shadow: var(--shadow-elevated);
+  border-left: 4px solid var(--giro-laranja);
+  visibility: visible;
+  transition: opacity var(--transition-fast), transform var(--transition-fast), visibility var(--transition-fast);
+}
+
+.giro-toast--hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(0.75rem);
+}
+
+.giro-toast--error {
+  background-color: var(--toast-error-bg);
+  border-left-color: var(--toast-error-border);
+}
+
+.giro-toast--success {
+  background-color: var(--giro-petroleo);
+  border-left-color: var(--toast-success-border);
+}

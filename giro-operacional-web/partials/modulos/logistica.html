@@ -1,0 +1,121 @@
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <!-- Formulário rápido do Módulo 1 -->
+  <section class="lg:col-span-5 card-agrupado space-y-4">
+    <div>
+      <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange">
+        Módulo 1 • Insumos &amp; Ruptura
+      </span>
+      <h2 class="mt-1 mb-1 font-display font-bold text-lg text-giro-petrol">
+        Reportar falta de material ou ruptura
+      </h2>
+      <p class="m-0 text-xs text-slate-600 leading-relaxed">
+        Selecione um atalho ou descreva o insumo em falta. Ocorrências equivalentes em outros setores são agrupadas automaticamente.
+      </p>
+    </div>
+
+    <!-- Atalhos rápidos para reportar em 1 clique no formulário -->
+    <div>
+      <p class="m-0 mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        Atalhos frequentes
+      </p>
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          class="btn-giro btn-giro--outline btn-giro--sm js-quick-preset"
+          data-target-form="form-logistica"
+          data-titulo="Falta de tigela descartável"
+          data-item-chave="falta_tigela_descartavel"
+        >
+          Tigela descartável
+        </button>
+        <button
+          type="button"
+          class="btn-giro btn-giro--outline btn-giro--sm js-quick-preset"
+          data-target-form="form-logistica"
+          data-titulo="Falta de bandeja isopor"
+          data-item-chave="falta_bandeja_isopor"
+        >
+          Bandeja isopor
+        </button>
+        <button
+          type="button"
+          class="btn-giro btn-giro--outline btn-giro--sm js-quick-preset"
+          data-target-form="form-logistica"
+          data-titulo="Falta de papel filme PVC"
+          data-item-chave="falta_papel_filme_pvc"
+        >
+          Papel filme PVC
+        </button>
+        <button
+          type="button"
+          class="btn-giro btn-giro--outline btn-giro--sm js-quick-preset"
+          data-target-form="form-logistica"
+          data-titulo="Falta de saco plástico"
+          data-item-chave="falta_saco_plastico"
+        >
+          Saco plástico
+        </button>
+        <button
+          type="button"
+          class="btn-giro btn-giro--outline btn-giro--sm js-quick-preset"
+          data-target-form="form-logistica"
+          data-titulo="Ruptura de produto na gôndola"
+          data-item-chave="ruptura_produto_gondola"
+        >
+          Ruptura na gôndola
+        </button>
+      </div>
+    </div>
+
+    <form id="form-logistica" data-modulo="LOGISTICA_INSUMOS" class="space-y-3">
+      <input type="hidden" id="logistica-item-chave" name="itemChave" value="" />
+
+      <div>
+        <label for="logistica-titulo" class="block text-xs font-semibold text-giro-petrol mb-1">
+          Item ou insumo em falta *
+        </label>
+        <input
+          id="logistica-titulo"
+          name="titulo"
+          type="text"
+          required
+          maxlength="140"
+          placeholder="Ex.: Falta de tigela descartável"
+          class="input-giro"
+        />
+      </div>
+
+      <div>
+        <label for="logistica-observacao" class="block text-xs font-semibold text-giro-petrol mb-1">
+          Observação do setor (opcional)
+        </label>
+        <textarea
+          id="logistica-observacao"
+          name="observacao"
+          rows="2"
+          maxlength="300"
+          placeholder="Ex.: Estoque do balcão zerado antes do pico das 17h"
+          class="input-giro resize-none"
+        ></textarea>
+      </div>
+
+      <button type="submit" class="btn-giro btn-giro--primary w-full py-2.5">
+        Reportar no Setor Atual
+      </button>
+    </form>
+  </section>
+
+  <!-- Grid de cards agrupados por setor -->
+  <section class="lg:col-span-7 space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="m-0 font-display font-bold text-base text-giro-petrol">
+        Chamados Agrupados — Logística &amp; Insumos
+      </h3>
+      <span id="logistica-count" class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">
+        0 itens
+      </span>
+    </div>
+
+    <div id="lista-logistica" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+  </section>
+</div>
