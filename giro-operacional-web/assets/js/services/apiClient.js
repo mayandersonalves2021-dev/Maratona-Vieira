@@ -1,4 +1,4 @@
-import { ENV, storage } from '../config/env.js';
+import { ENV, getActiveSession, storage } from '../config/env.js';
 
 /**
  * Executa chamadas HTTP padronizadas para a API do Giro Operacional.
@@ -9,10 +9,13 @@ import { ENV, storage } from '../config/env.js';
  */
 export async function apiRequest(endpoint, options = {}) {
   const { mockHandler, ...fetchOptions } = options;
-  const token = storage.getItem('giro_token') || ENV.DEFAULT_TOKEN;
+  const { token } = getActiveSession();
   const forceMock = ENV.FORCE_MOCK || storage.getItem('giro_force_mock') === 'true';
 
-  if (forceMock && typeof mockHandler === 'function') {
+  if (forceMock) {
+    if (typeof mockHandler !== 'function') {
+      throw new Error(`Modo simulado ativo sem mockHandler para ${endpoint}`);
+    }
     storage.setItem('giro_api_mode', 'mock');
     return await mockHandler();
   }
@@ -41,7 +44,20 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   storage.setItem('giro_api_mode', 'live');
-  return response.status === 204 ? null : response.json();
+  if (response.status === 204) {
+    return null;
+  }
+
+  const rawBody = await response.text();
+  if (!rawBody || !rawBody.trim()) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(rawBody);
+  } catch {
+    throw new Error(`Resposta inválida (não JSON) recebida de ${endpoint}`);
+  }
 }
 
 /**
