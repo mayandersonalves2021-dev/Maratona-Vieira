@@ -20,10 +20,12 @@ const MODULOS_OPERACIONAIS = new Set([
 
 /**
  * Carrega KPIs consolidados e chamados operacionais com termômetro Perda vs. Ganho (GET /api/dashboard/executivo).
+ * @param {{ signal?: AbortSignal }} [options]
  */
-export async function buscarDashboardExecutivo() {
+export async function buscarDashboardExecutivo({ signal } = {}) {
   return apiRequest('/dashboard/executivo', {
     method: 'GET',
+    signal,
     mockHandler: () => {
       const session = getActiveSession();
       if (!EXECUTIVO_PERFIS.has(session.perfil)) {
