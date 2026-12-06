@@ -47,6 +47,8 @@ const MODULE_CONFIG = {
 };
 
 let activeModulo = 'LOGISTICA_INSUMOS';
+let moduleRequestSeq = 0;
+let currentSessionState = getActiveSession();
 
 function updateApiModeBadges() {
   const mode = getApiMode();
@@ -56,19 +58,33 @@ function updateApiModeBadges() {
   });
 }
 
+function ensureSelectOption(selectEl, value) {
+  const exists = Array.from(selectEl.options).some((opt) => opt.value === value);
+  if (!exists && value) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = value;
+    selectEl.appendChild(option);
+  }
+}
+
 function applySessionToDom(session) {
+  currentSessionState = { ...currentSessionState, ...session };
   const userEl = document.getElementById('header-usuario-nome');
   const perfilEl = document.getElementById('header-perfil-badge');
   const setorSelect = document.getElementById('select-setor-ativo');
   const setorBadge = document.getElementById('colaborador-setor-atual');
 
-  if (userEl) userEl.textContent = session.usuarioNome;
-  if (perfilEl) perfilEl.textContent = session.perfil;
-  if (setorSelect && setorSelect.value !== session.setorNome) {
-    setorSelect.value = session.setorNome;
+  if (userEl) userEl.textContent = currentSessionState.usuarioNome;
+  if (perfilEl) perfilEl.textContent = currentSessionState.perfil;
+  if (setorSelect && currentSessionState.setorNome) {
+    ensureSelectOption(setorSelect, currentSessionState.setorNome);
+    if (setorSelect.value !== currentSessionState.setorNome) {
+      setorSelect.value = currentSessionState.setorNome;
+    }
   }
   if (setorBadge) {
-    setorBadge.innerHTML = `Setor: <strong>${escapeHtml(session.setorNome)}</strong>`;
+    setorBadge.innerHTML = `Setor: <strong>${escapeHtml(currentSessionState.setorNome)}</strong>`;
   }
 }
 
@@ -113,7 +129,10 @@ function updateGlobalSummary(allChamados) {
 
 function renderMelhoriaFooter(chamado) {
   const jaApoiou = Boolean(chamado.usuarioApoiou) || usuarioJaApoiouLocal(chamado.id);
-  const trilha = chamado.statusMelhoria || 'Em análise';
+  const isConcluida = chamado.status === 'RESOLVIDO';
+  const disabled = jaApoiou || isConcluida;
+  const trilha = chamado.statusMelhoria || (isConcluida ? 'Implementada' : 'Em análise');
+  const buttonLabel = jaApoiou ? 'Apoiado ✓' : isConcluida ? 'Concluída' : 'Apoiar ideia';
 
   return `
     <div class="flex items-center justify-between gap-2">
@@ -122,25 +141,30 @@ function renderMelhoriaFooter(chamado) {
       </span>
       <button
         type="button"
-        class="btn-giro ${jaApoiou ? 'btn-giro--outline' : 'btn-giro--petrol'} text-xs py-1.5 px-3 js-btn-apoiar"
+        class="btn-giro ${disabled ? 'btn-giro--outline' : 'btn-giro--petrol'} text-xs py-1.5 px-3 js-btn-apoiar"
         data-chamado-id="${escapeHtml(chamado.id)}"
-        ${jaApoiou ? 'disabled aria-disabled="true"' : ''}
+        ${disabled ? 'disabled aria-disabled="true"' : ''}
       >
-        ${jaApoiou ? 'Apoiado ✓' : 'Apoiar ideia'}
+        ${buttonLabel}
       </button>
     </div>
   `;
 }
 
-async function refreshCurrentModuleList() {
-  const config = MODULE_CONFIG[activeModulo];
+async function refreshCurrentModuleList(expectedSeq = moduleRequestSeq) {
+  const targetModulo = activeModulo;
+  const config = MODULE_CONFIG[targetModulo];
   if (!config) return;
 
   const allChamados = await listarChamados();
+  if (expectedSeq !== moduleRequestSeq || targetModulo !== activeModulo) {
+    return;
+  }
+
   updateGlobalSummary(allChamados);
   updateApiModeBadges();
 
-  const filtered = allChamados.filter((item) => item.modulo === activeModulo);
+  const filtered = allChamados.filter((item) => item.modulo === targetModulo);
   const listEl = document.getElementById(config.listId);
   const countEl = document.getElementById(config.countId);
 
@@ -151,7 +175,7 @@ async function refreshCurrentModuleList() {
 
   renderListaChamadosAgrupados(listEl, filtered, {
     emptyMessage: config.emptyMessage,
-    renderFooter: activeModulo === 'MELHORIAS_CONTINUAS' ? renderMelhoriaFooter : undefined,
+    renderFooter: targetModulo === 'MELHORIAS_CONTINUAS' ? renderMelhoriaFooter : undefined,
   });
 }
 
@@ -167,12 +191,17 @@ async function switchModule(modulo) {
   const config = MODULE_CONFIG[modulo];
   if (!config) return;
 
+  const seq = ++moduleRequestSeq;
   activeModulo = modulo;
   updateActiveTabButtons(modulo);
 
   const container = document.getElementById('modulo-container');
   await loadPartial(container, config.partialPath);
-  await refreshCurrentModuleList();
+  if (seq !== moduleRequestSeq) {
+    return;
+  }
+
+  await refreshCurrentModuleList(seq);
 }
 
 function handleQuickPresetClick(presetBtn) {
@@ -189,70 +218,85 @@ function handleQuickPresetClick(presetBtn) {
   obsInput?.focus();
 }
 
+async function safeRefreshAfterMutation() {
+  try {
+    await refreshCurrentModuleList();
+  } catch (refreshError) {
+    showToast({
+      title: 'Lista desatualizada',
+      message: refreshError.message || 'Registro salvo, mas não foi possível atualizar a lista agora.',
+      type: 'info',
+    });
+  }
+}
+
 async function handleOcorrenciaSubmit(form) {
+  if (form.dataset.submitting === 'true') {
+    return;
+  }
+
   const modulo = form.dataset.modulo;
   const tituloInput = form.querySelector('input[name="titulo"]');
   const itemChaveInput = form.querySelector('input[name="itemChave"]');
   const obsInput = form.querySelector('textarea[name="observacao"]');
   const submitBtn = form.querySelector('button[type="submit"]');
 
+  form.dataset.submitting = 'true';
   if (submitBtn) submitBtn.disabled = true;
 
+  let created;
   try {
-    const created = await registrarOcorrencia({
+    created = await registrarOcorrencia({
       modulo,
       itemChave: itemChaveInput?.value || '',
       titulo: tituloInput?.value || '',
       observacao: obsInput?.value || '',
     });
-
-    form.reset();
-    if (itemChaveInput) itemChaveInput.value = '';
-
-    await refreshCurrentModuleList();
-
-    const session = getActiveSession();
-    if (created.escalonado) {
-      const setoresResumo = (created.contagemPorSetor || [])
-        .map((s) => `${s.setor} (${s.quantidade})`)
-        .join(' • ');
-      showToast({
-        title: 'Escalonamento automático!',
-        message: `${created.titulo} chegou a ${created.totalOcorrencias} reportes (${setoresResumo}) e subiu para ${getNivelEscalonamentoLabel(created.nivelAtual)}.`,
-        type: 'success',
-        duration: 5500,
-      });
-    } else {
-      showToast({
-        title: 'Registro enviado',
-        message: `"${created.titulo}" contabilizado no setor ${session.setorNome}.`,
-        type: 'success',
-      });
-    }
   } catch (error) {
+    delete form.dataset.submitting;
+    if (submitBtn) submitBtn.disabled = false;
     showToast({
       title: 'Não foi possível registrar',
       message: error.message || 'Tente novamente em instantes.',
       type: 'error',
     });
-  } finally {
-    if (submitBtn) submitBtn.disabled = false;
+    return;
   }
+
+  form.reset();
+  if (itemChaveInput) itemChaveInput.value = '';
+  delete form.dataset.submitting;
+  if (submitBtn) submitBtn.disabled = false;
+
+  if (created.escalonado) {
+    const setoresResumo = (created.contagemPorSetor || [])
+      .map((s) => `${s.setor} (${s.quantidade})`)
+      .join(' • ');
+    showToast({
+      title: 'Escalonamento automático!',
+      message: `${created.titulo} chegou a ${created.totalOcorrencias} reportes (${setoresResumo}) e subiu para ${getNivelEscalonamentoLabel(created.nivelAtual)}.`,
+      type: 'success',
+      duration: 5500,
+    });
+  } else {
+    showToast({
+      title: 'Registro enviado',
+      message: `"${created.titulo}" contabilizado no setor ${currentSessionState.setorNome}.`,
+      type: 'success',
+    });
+  }
+
+  await safeRefreshAfterMutation();
 }
 
 async function handleApoiarClick(button) {
   const chamadoId = button.dataset.chamadoId;
-  if (!chamadoId) return;
+  if (!chamadoId || button.disabled) return;
 
   button.disabled = true;
+  let updated;
   try {
-    const updated = await apoiarMelhoria(chamadoId);
-    await refreshCurrentModuleList();
-    showToast({
-      title: 'Apoio registrado!',
-      message: `"${updated.titulo}" agora soma ${updated.totalOcorrencias} apoios da equipe.`,
-      type: 'success',
-    });
+    updated = await apoiarMelhoria(chamadoId);
   } catch (error) {
     button.disabled = false;
     showToast({
@@ -260,7 +304,18 @@ async function handleApoiarClick(button) {
       message: error.message || 'Erro ao enviar voto.',
       type: 'error',
     });
+    return;
   }
+
+  button.textContent = 'Apoiado ✓';
+  button.setAttribute('aria-disabled', 'true');
+  showToast({
+    title: 'Apoio registrado!',
+    message: `"${updated.titulo}" agora soma ${updated.totalOcorrencias} apoios da equipe.`,
+    type: 'success',
+  });
+
+  await safeRefreshAfterMutation();
 }
 
 function bindEvents() {
@@ -268,12 +323,12 @@ function bindEvents() {
   setorSelect?.addEventListener('change', async () => {
     const updatedSession = setActiveSector(setorSelect.value);
     applySessionToDom(updatedSession);
-    await refreshCurrentModuleList().catch(() => {});
     showToast({
       title: 'Setor alterado',
       message: `Agora você está reportando como ${updatedSession.usuarioNome} (${updatedSession.setorNome}).`,
       type: 'info',
     });
+    await safeRefreshAfterMutation();
   });
 
   document.querySelectorAll('.tab-modulo[data-modulo]').forEach((btn) => {
