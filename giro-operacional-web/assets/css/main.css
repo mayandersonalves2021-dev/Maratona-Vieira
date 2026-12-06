@@ -25,3 +25,8 @@ h4,
 .font-display {
   font-family: var(--font-display);
 }
+
+.hidden,
+[hidden] {
+  display: none !important;
+}

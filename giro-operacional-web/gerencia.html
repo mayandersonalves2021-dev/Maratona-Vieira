@@ -16,7 +16,7 @@
       <section class="card-agrupado flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange">
+            <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange-text">
               Painel Gerencial • Perda vs. Ganho
             </span>
             <span class="text-slate-300">•</span>
@@ -29,17 +29,10 @@
             Compare a perda diária estimada no PDV com o custo de reposição e priorize os chamados escalonados em N2/N3.
           </p>
         </div>
-
-        <a
-          href="index.html"
-          class="btn-giro btn-giro--outline text-xs whitespace-nowrap no-underline self-start md:self-center"
-        >
-          Alternar Acesso
-        </a>
       </section>
 
       <!-- Aviso exibido quando um perfil COLABORADOR acessa a visão gerencial -->
-      <section id="gerencia-acesso-restrito" class="hidden" aria-live="polite"></section>
+      <section id="gerencia-acesso-restrito" class="hidden" hidden aria-live="polite"></section>
 
       <!-- Conteúdo executivo (KPIs, filtros e lista de impacto financeiro) -->
       <div id="gerencia-dashboard-content" class="space-y-6">
@@ -100,7 +93,7 @@
             <strong
               id="kpi-chamados-escalados"
               aria-live="polite"
-              class="block mt-2 font-mono font-bold text-2xl text-giro-orange"
+              class="block mt-2 font-mono font-bold text-2xl text-giro-orange-text"
             >
               0
             </strong>
@@ -144,6 +137,7 @@
                 id="gerencia-observacao-resolucao"
                 type="text"
                 maxlength="300"
+                aria-describedby="gerencia-observacao-hint"
                 placeholder="Ex.: Compra emergencial autorizada para o turno"
                 class="input-giro"
               />
@@ -159,6 +153,9 @@
               </button>
             </div>
           </div>
+          <p id="gerencia-observacao-hint" class="m-0 mt-2 text-xs text-slate-500">
+            Quando preenchida, esta observação é anexada ao clicar nos botões de ação dos cards abaixo.
+          </p>
         </section>
 
         <!-- Lista de chamados priorizados por impacto financeiro -->
@@ -169,6 +166,7 @@
             </h2>
             <span
               id="gerencia-chamados-count"
+              aria-live="polite"
               class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700"
             >
               0 chamados

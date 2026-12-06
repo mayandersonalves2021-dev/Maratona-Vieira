@@ -95,7 +95,8 @@ export function syncSectorSelectOptions(selectEl = document.getElementById('sele
   DEMO_SECTORS.forEach((sector) => {
     const option = document.createElement('option');
     option.value = sector.nome;
-    option.textContent = sector.nome;
+    const demoSuffix = sector.hasBackendToken ? '' : ' (Demo)';
+    option.textContent = `${sector.nome}${demoSuffix}`;
     selectEl.appendChild(option);
   });
 
@@ -134,7 +135,7 @@ export async function syncUserContext() {
 
   try {
     const remoteContext = await buscarContextoUsuario();
-    if (remoteContext) {
+    if (remoteContext && getApiMode() === 'live') {
       const syncedSession = updateRemoteSessionContext(remoteContext);
       applySessionToDom(syncedSession);
     }
@@ -167,7 +168,10 @@ export function updateGlobalSummary(allChamados) {
  * @returns {string}
  */
 export function renderMelhoriaFooter(chamado) {
-  const jaApoiou = Boolean(chamado.usuarioApoiou) || usuarioJaApoiouLocal(chamado.id);
+  const jaApoiou =
+    typeof chamado.usuarioApoiou === 'boolean'
+      ? chamado.usuarioApoiou
+      : usuarioJaApoiouLocal(chamado.id);
   const isConcluida = chamado.status === STATUS_CHAMADO.RESOLVIDO;
   const isRecusada = chamado.statusMelhoria === 'Recusada';
   const disabled = jaApoiou || isConcluida || isRecusada;
@@ -188,7 +192,7 @@ export function renderMelhoriaFooter(chamado) {
       </span>
       <button
         type="button"
-        class="btn-giro ${disabled ? 'btn-giro--outline' : 'btn-giro--petrol'} text-xs py-1.5 px-3 js-btn-apoiar"
+        class="btn-giro btn-giro--sm ${disabled ? 'btn-giro--outline' : 'btn-giro--petrol'} js-btn-apoiar"
         data-chamado-id="${escapeHtml(chamado.id)}"
         ${disabled ? 'disabled aria-disabled="true"' : ''}
       >
@@ -198,36 +202,60 @@ export function renderMelhoriaFooter(chamado) {
   `;
 }
 
-async function refreshCurrentModuleList(expectedSeq = moduleRequestSeq) {
+async function refreshCurrentModuleList(expectedSeq, sharedController) {
   const targetModulo = activeModulo;
   const config = MODULE_CONFIG[targetModulo];
   if (!config) return;
 
-  const allChamados = await listarChamados();
-  if (expectedSeq !== moduleRequestSeq || targetModulo !== activeModulo) {
-    return;
+  const ownsController = expectedSeq === undefined && sharedController === undefined;
+  let controller = sharedController ?? null;
+  let seq = expectedSeq;
+
+  if (ownsController) {
+    if (activeModuleAbortController) {
+      activeModuleAbortController.abort();
+    }
+    controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    activeModuleAbortController = controller;
+    seq = ++moduleRequestSeq;
   }
 
-  updateGlobalSummary(allChamados);
-  updateApiModeBadges();
+  try {
+    const allChamados = await listarChamados({}, { signal: controller?.signal });
+    if (seq !== moduleRequestSeq || targetModulo !== activeModulo || controller?.signal?.aborted) {
+      return;
+    }
 
-  const filtered = allChamados.filter((item) => item.modulo === targetModulo);
-  const listEl = document.getElementById(config.listId);
-  const countEl = document.getElementById(config.countId);
+    updateGlobalSummary(allChamados);
+    updateApiModeBadges();
 
-  if (countEl) {
-    const unit = filtered.length === 1 ? config.countSingular : config.countPlural;
-    countEl.textContent = `${filtered.length} ${unit}`;
+    const filtered = allChamados.filter((item) => item.modulo === targetModulo);
+    const listEl = document.getElementById(config.listId);
+    const countEl = document.getElementById(config.countId);
+
+    if (countEl) {
+      const unit = filtered.length === 1 ? config.countSingular : config.countPlural;
+      countEl.textContent = `${filtered.length} ${unit}`;
+    }
+
+    renderListaChamadosAgrupados(listEl, filtered, {
+      emptyMessage: config.emptyMessage,
+      renderFooter: targetModulo === MODULOS.MELHORIAS_CONTINUAS ? renderMelhoriaFooter : undefined,
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError' || controller?.signal?.aborted) {
+      return;
+    }
+    throw error;
+  } finally {
+    if (ownsController && activeModuleAbortController === controller) {
+      activeModuleAbortController = null;
+    }
   }
-
-  renderListaChamadosAgrupados(listEl, filtered, {
-    emptyMessage: config.emptyMessage,
-    renderFooter: targetModulo === MODULOS.MELHORIAS_CONTINUAS ? renderMelhoriaFooter : undefined,
-  });
 }
 
 /**
- * Atualiza estado visual e atributos ARIA das abas e do painel de módulo.
+ * Atualiza estado visual, roving tabindex e atributos ARIA das abas e do painel de módulo.
  * @param {string} selectedModulo
  */
 export function updateActiveTabButtons(selectedModulo) {
@@ -236,6 +264,7 @@ export function updateActiveTabButtons(selectedModulo) {
     const stateValue = isSelected ? 'true' : 'false';
     btn.classList.toggle('tab-modulo--active', isSelected);
     btn.setAttribute('aria-selected', stateValue);
+    btn.setAttribute('tabindex', isSelected ? '0' : '-1');
     if (btn.hasAttribute('aria-pressed')) {
       btn.setAttribute('aria-pressed', stateValue);
     }
@@ -275,9 +304,9 @@ export async function switchModule(modulo) {
       return;
     }
 
-    await refreshCurrentModuleList(seq);
+    await refreshCurrentModuleList(seq, controller);
   } catch (error) {
-    if (error?.name === 'AbortError') {
+    if (error?.name === 'AbortError' || controller?.signal?.aborted) {
       return;
     }
     throw error;
@@ -347,9 +376,14 @@ function resetOcorrenciaForm(form) {
   }
 }
 
-function notifySubmissionOutcome(created) {
+export function notifySubmissionOutcome(created, submittedSector = currentSessionState.setorNome) {
   if (isChamadoEscalonado(created, { ignoreResolved: false })) {
-    const setoresResumo = (created.contagemPorSetor || [])
+    const setoresArr = Array.isArray(created?.contagemPorSetor)
+      ? created.contagemPorSetor
+      : Array.isArray(created?.setores)
+        ? created.setores
+        : [];
+    const setoresResumo = setoresArr
       .map((s) => `${s.setor} (${s.quantidade})`)
       .join(' • ');
     showToast({
@@ -361,9 +395,10 @@ function notifySubmissionOutcome(created) {
     return;
   }
 
+  const setorLabel = submittedSector || currentSessionState.setorNome;
   showToast({
     title: 'Registro enviado',
-    message: `"${created.titulo}" contabilizado no setor ${currentSessionState.setorNome}.`,
+    message: `"${created.titulo}" contabilizado no setor ${setorLabel}.`,
     type: 'success',
   });
 }
@@ -374,6 +409,7 @@ async function handleOcorrenciaSubmit(form) {
   }
 
   const payload = readOcorrenciaForm(form);
+  const submittedSector = currentSessionState.setorNome;
   setFormSubmittingState(form, true);
 
   let created;
@@ -391,7 +427,7 @@ async function handleOcorrenciaSubmit(form) {
 
   resetOcorrenciaForm(form);
   setFormSubmittingState(form, false);
-  notifySubmissionOutcome(created);
+  notifySubmissionOutcome(created, submittedSector);
   await safeRefreshAfterMutation();
 }
 
@@ -442,19 +478,48 @@ function bindSectorSelector() {
 }
 
 function bindModuleTabs() {
-  document.querySelectorAll('.tab-modulo[data-modulo]').forEach((btn) => {
+  const tabs = Array.from(document.querySelectorAll('.tab-modulo[data-modulo]'));
+  const activateTab = (tabBtn, { focus = false } = {}) => {
+    if (!tabBtn) return;
+    if (focus && typeof tabBtn.focus === 'function') {
+      tabBtn.focus();
+    }
+    switchModule(tabBtn.dataset.modulo).catch((error) => {
+      if (error?.name === 'AbortError') return;
+      showToast({
+        title: 'Erro ao carregar módulo',
+        message: error.message,
+        type: 'error',
+      });
+    });
+  };
+
+  tabs.forEach((btn, index) => {
     if (btn.dataset?.bound === 'true') return;
     if (btn.dataset) btn.dataset.bound = 'true';
 
     btn.addEventListener('click', () => {
-      switchModule(btn.dataset.modulo).catch((error) => {
-        if (error?.name === 'AbortError') return;
-        showToast({
-          title: 'Erro ao carregar módulo',
-          message: error.message,
-          type: 'error',
-        });
-      });
+      activateTab(btn);
+    });
+
+    btn.addEventListener('keydown', (event) => {
+      if (tabs.length === 0) return;
+
+      let targetIndex = -1;
+      if (event.key === 'ArrowRight') {
+        targetIndex = (index + 1) % tabs.length;
+      } else if (event.key === 'ArrowLeft') {
+        targetIndex = (index - 1 + tabs.length) % tabs.length;
+      } else if (event.key === 'Home') {
+        targetIndex = 0;
+      } else if (event.key === 'End') {
+        targetIndex = tabs.length - 1;
+      }
+
+      if (targetIndex !== -1) {
+        event.preventDefault();
+        activateTab(tabs[targetIndex], { focus: true });
+      }
     });
   });
 }

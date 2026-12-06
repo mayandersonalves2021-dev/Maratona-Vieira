@@ -35,9 +35,9 @@
 }
 
 .card-agrupado--escalonado .contador-circular {
-  background-color: var(--giro-laranja);
+  background-color: var(--giro-orange-action);
   color: var(--giro-white);
-  border-color: var(--giro-laranja);
+  border-color: var(--giro-orange-action);
 }
 
 /* Badges de contagem por setor (ex.: Padaria (1), Frios (1)) */
@@ -57,7 +57,7 @@
 .badge-setor__qtd {
   font-family: var(--font-mono);
   font-weight: 700;
-  color: var(--giro-laranja);
+  color: var(--giro-orange-text);
 }
 
 /* Badges de status transparente e nível SLA */
@@ -89,7 +89,7 @@
 
 .status-pill--escalonado {
   background-color: var(--giro-laranja-soft);
-  color: var(--giro-laranja-hover);
+  color: var(--giro-orange-text);
   border: 1px solid var(--giro-laranja-border);
 }
 
@@ -152,6 +152,11 @@
   border-radius: var(--radius-sm);
 }
 
+.btn-giro:focus-visible {
+  outline: 2px solid var(--giro-petrol);
+  outline-offset: 2px;
+}
+
 .btn-giro:active:not(:disabled) {
   transform: translateY(1px);
 }
@@ -162,12 +167,12 @@
 }
 
 .btn-giro--primary {
-  background-color: var(--giro-laranja);
+  background-color: var(--giro-orange-action);
   color: var(--giro-white);
 }
 
 .btn-giro--primary:hover:not(:disabled) {
-  background-color: var(--giro-laranja-hover);
+  background-color: var(--giro-orange-action-hover);
 }
 
 .btn-giro--petrol {
@@ -207,6 +212,11 @@
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
+.tab-modulo:focus-visible {
+  outline: 2px solid var(--giro-petrol);
+  outline-offset: 2px;
+}
+
 .tab-modulo:not(.tab-modulo--active):hover {
   border-color: var(--giro-petroleo);
   color: var(--giro-petroleo);
@@ -226,7 +236,7 @@
   right: 1.25rem;
   bottom: 1.25rem;
   z-index: 60;
-  max-width: 24rem;
+  max-width: min(24rem, calc(100vw - 2.5rem));
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
