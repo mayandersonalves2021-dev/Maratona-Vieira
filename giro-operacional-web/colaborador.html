@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Giro Operacional — Central do Colaborador</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="assets/js/config/tailwind.config.js"></script>
+    <link rel="stylesheet" href="assets/css/main.css" />
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <div id="header-container"></div>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+      <!-- Barra de contexto operacional do setor -->
+      <section class="card-agrupado flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange">
+              Central do Colaborador
+            </span>
+            <span class="text-slate-300">•</span>
+            <span id="colaborador-setor-atual" class="badge-setor">
+              Setor: <strong>Padaria</strong>
+            </span>
+          </div>
+          <h1 class="mt-1.5 mb-1 font-display font-bold text-xl sm:text-2xl text-giro-petrol">
+            Comunicação direta com supervisão e liderança
+          </h1>
+          <p class="m-0 text-xs sm:text-sm text-slate-600">
+            Registre ocorrências sem duplicidade: quando mais de um setor reporta o mesmo item, o chamado sobe automaticamente.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-center">
+            <span id="resumo-total-abertos" class="block font-mono font-bold text-lg text-giro-petrol">0</span>
+            <span class="block text-[11px] font-medium text-slate-500">Em aberto</span>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-giro-orange-soft border border-giro-orange/25 text-center">
+            <span id="resumo-escalonados" class="block font-mono font-bold text-lg text-giro-orange">0</span>
+            <span class="block text-[11px] font-medium text-giro-orange-hover">Escalonados</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Navegação dos 4 módulos operacionais -->
+      <nav aria-label="Módulos Operacionais" class="flex items-center gap-2.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          class="tab-modulo tab-modulo--active"
+          data-modulo="LOGISTICA_INSUMOS"
+          aria-pressed="true"
+        >
+          <span>1. Logística &amp; Insumos</span>
+        </button>
+        <button
+          type="button"
+          class="tab-modulo"
+          data-modulo="SUPORTE_OPERACIONAL"
+          aria-pressed="false"
+        >
+          <span>2. Suporte Operacional</span>
+        </button>
+        <button
+          type="button"
+          class="tab-modulo"
+          data-modulo="FEEDBACK_DEMANDA"
+          aria-pressed="false"
+        >
+          <span>3. Feedbacks &amp; Demanda</span>
+        </button>
+        <button
+          type="button"
+          class="tab-modulo"
+          data-modulo="MELHORIAS_CONTINUAS"
+          aria-pressed="false"
+        >
+          <span>4. Melhorias Contínuas</span>
+        </button>
+      </nav>
+
+      <!-- Container onde cada parcial de módulo é injetado -->
+      <section id="modulo-container" class="min-h-[20rem]">
+        <div class="card-agrupado text-center py-10 text-sm text-slate-500">
+          Carregando módulo operacional...
+        </div>
+      </section>
+    </main>
+
+    <div id="toast-container"></div>
+
+    <script type="module" src="assets/js/pages/colaboradorPage.js"></script>
+  </body>
+</html>

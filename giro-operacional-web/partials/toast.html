@@ -1,0 +1,33 @@
+<div
+  id="giro-toast"
+  class="giro-toast giro-toast--hidden"
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+  aria-hidden="true"
+>
+  <span
+    id="giro-toast-badge"
+    class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/15 text-xs font-bold shrink-0 mt-0.5"
+    aria-hidden="true"
+  >
+    !
+  </span>
+  <div class="flex-1 min-w-0">
+    <p id="giro-toast-title" class="m-0 font-display font-bold text-sm leading-snug text-white">
+      Notificação
+    </p>
+    <p id="giro-toast-message" class="m-0 mt-0.5 text-xs leading-relaxed text-slate-100">
+      Operação concluída.
+    </p>
+  </div>
+  <button
+    id="giro-toast-close"
+    type="button"
+    tabindex="-1"
+    class="text-slate-200 hover:text-white bg-transparent border-0 p-1 cursor-pointer text-sm leading-none"
+    aria-label="Fechar notificação"
+  >
+    ✕
+  </button>
+</div>

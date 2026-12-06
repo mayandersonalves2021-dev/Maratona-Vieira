@@ -1,0 +1,65 @@
+<header class="bg-giro-petrol text-white shadow-md border-b-4 border-giro-orange">
+  <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+    <div class="flex items-center justify-between gap-3">
+      <a href="index.html" class="flex items-center gap-3 text-white no-underline group">
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-giro-orange font-display font-extrabold text-lg tracking-tight shadow-sm group-hover:bg-giro-orange-hover transition-colors">
+          GO
+        </span>
+        <div>
+          <span class="block font-display font-bold text-lg leading-tight">Giro Operacional</span>
+          <span class="block text-xs text-slate-300">Comunicação &amp; Agilidade de Loja</span>
+        </div>
+      </a>
+
+      <span
+        id="header-api-mode"
+        class="js-api-mode-badge md:hidden font-mono text-[11px] px-2.5 py-1 rounded-full bg-white/10 text-slate-200 border border-white/15"
+      >
+        Modo Demo
+      </span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5 md:gap-3">
+      <div class="flex items-center gap-2 bg-white/10 border border-white/15 rounded-lg px-3 py-1.5">
+        <label for="select-setor-ativo" class="text-xs font-medium text-slate-200 whitespace-nowrap">
+          Setor ativo:
+        </label>
+        <select
+          id="select-setor-ativo"
+          class="bg-giro-petrol-hover text-white text-xs font-semibold rounded-md px-2 py-1 border border-white/20 focus:outline-none focus:ring-2 focus:ring-giro-orange cursor-pointer"
+        >
+          <option value="Padaria">Padaria</option>
+          <option value="Frios">Frios</option>
+          <option value="Caixas">Caixas</option>
+          <option value="Hortifruti">Hortifruti</option>
+          <option value="Entrada">Entrada</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2 bg-white/10 border border-white/15 rounded-lg px-3 py-1.5">
+        <span id="header-usuario-nome" class="text-xs font-semibold text-white">Ana Paula</span>
+        <span
+          id="header-perfil-badge"
+          class="text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-giro-orange text-white"
+        >
+          COLABORADOR
+        </span>
+      </div>
+
+      <span
+        id="header-api-mode-desktop"
+        class="js-api-mode-badge hidden md:inline-flex font-mono text-[11px] px-2.5 py-1 rounded-full bg-white/10 text-slate-200 border border-white/15"
+      >
+        Modo Demo
+      </span>
+
+      <a
+        id="header-troca-visao"
+        href="index.html"
+        class="text-xs font-semibold px-3 py-2 rounded-lg bg-white text-giro-petrol hover:bg-giro-orange-soft transition-colors no-underline"
+      >
+        Trocar Perfil
+      </a>
+    </div>
+  </div>
+</header>
