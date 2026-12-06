@@ -1,0 +1,47 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+:root {
+  /* Paleta Institucional Giro Operacional */
+  --giro-laranja: #F96302;
+  --giro-laranja-hover: #DF5600;
+  --giro-laranja-soft: #FFF3EB;
+  --giro-petroleo: #0B3B3C;
+  --giro-petroleo-hover: #082D2E;
+  --giro-petroleo-soft: #E8F2F2;
+
+  /* Superfícies e Neutros */
+  --giro-bg: #F4F6F8;
+  --giro-surface: #FFFFFF;
+  --giro-surface-alt: #F8FAFC;
+  --giro-border: #E2E8F0;
+  --giro-border-strong: #CBD5E1;
+
+  /* Tipografia */
+  --giro-text: #0F172A;
+  --giro-text-muted: #475569;
+  --giro-text-subtle: #64748B;
+
+  /* Status Operacionais e SLA */
+  --status-reportado-bg: #FEF3C7;
+  --status-reportado-text: #92400E;
+  --status-em-acao-bg: #DBEAFE;
+  --status-em-acao-text: #1E40AF;
+  --status-resolvido-bg: #DCFCE7;
+  --status-resolvido-text: #166534;
+  --status-critico-bg: #FEE2E2;
+  --status-critico-text: #991B1B;
+
+  /* Fontes */
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Raios, Sombras e Transições */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-pill: 9999px;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 10px 25px -5px rgba(11, 59, 60, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
