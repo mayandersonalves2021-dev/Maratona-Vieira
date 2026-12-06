@@ -1,6 +1,12 @@
 export const DEFAULT_TOAST_DURATION_MS = 4200;
 
 let hideTimerId = null;
+let toastRenderSeq = 0;
+let remainingDurationMs = 0;
+let timerStartedAt = 0;
+let isHovered = false;
+let isFocusWithin = false;
+const boundEscapeDocuments = new WeakSet();
 
 const TYPE_CONFIG = {
   success: {
@@ -33,17 +39,110 @@ function clearHideTimer() {
   }
 }
 
-/**
- * Inicializa o listener de fechamento manual do toast após injeção de `partials/toast.html`.
- */
-export function initToast() {
-  const closeBtn = document.getElementById('giro-toast-close');
-  if (!closeBtn || closeBtn.dataset.bound === 'true') {
+function scheduleHideTimer(durationMs) {
+  clearHideTimer();
+  if (!(durationMs > 0)) {
+    remainingDurationMs = 0;
     return;
   }
 
-  closeBtn.dataset.bound = 'true';
-  closeBtn.addEventListener('click', () => hideToast());
+  remainingDurationMs = durationMs;
+  if (isHovered || isFocusWithin) {
+    return;
+  }
+
+  timerStartedAt = Date.now();
+  hideTimerId = setTimeout(() => {
+    hideTimerId = null;
+    remainingDurationMs = 0;
+    hideToast();
+  }, durationMs);
+}
+
+function pauseHideTimer() {
+  if (hideTimerId !== null) {
+    const elapsed = Date.now() - timerStartedAt;
+    remainingDurationMs = Math.max(0, remainingDurationMs - elapsed);
+    clearHideTimer();
+  }
+}
+
+function resumeHideTimer() {
+  const toastEl = document.getElementById('giro-toast');
+  if (!toastEl || toastEl.classList.contains('giro-toast--hidden')) {
+    return;
+  }
+  if (isHovered || isFocusWithin) {
+    return;
+  }
+  if (remainingDurationMs > 0) {
+    scheduleHideTimer(remainingDurationMs);
+  }
+}
+
+/**
+ * Inicializa os listeners do toast (fechamento manual, pausa em hover/foco e tecla Escape)
+ * após injeção de `partials/toast.html`.
+ */
+export function initToast() {
+  const toastEl = document.getElementById('giro-toast');
+  const closeBtn = document.getElementById('giro-toast-close');
+
+  if (closeBtn && closeBtn.dataset?.bound !== 'true') {
+    if (closeBtn.dataset) {
+      closeBtn.dataset.bound = 'true';
+    }
+    closeBtn.addEventListener('click', () => hideToast());
+  }
+
+  if (toastEl && toastEl.dataset?.bound !== 'true') {
+    if (toastEl.dataset) {
+      toastEl.dataset.bound = 'true';
+    }
+
+    toastEl.addEventListener('mouseenter', () => {
+      isHovered = true;
+      pauseHideTimer();
+    });
+
+    toastEl.addEventListener('mouseleave', () => {
+      isHovered = false;
+      resumeHideTimer();
+    });
+
+    toastEl.addEventListener('focusin', () => {
+      isFocusWithin = true;
+      pauseHideTimer();
+    });
+
+    toastEl.addEventListener('focusout', (event) => {
+      const nextTarget = event?.relatedTarget;
+      const stillInside =
+        Boolean(nextTarget) &&
+        typeof toastEl.contains === 'function' &&
+        toastEl.contains(nextTarget);
+      if (!stillInside) {
+        isFocusWithin = false;
+        resumeHideTimer();
+      }
+    });
+  }
+
+  if (
+    typeof document !== 'undefined' &&
+    document &&
+    typeof document.addEventListener === 'function' &&
+    !boundEscapeDocuments.has(document)
+  ) {
+    boundEscapeDocuments.add(document);
+    document.addEventListener('keydown', (event) => {
+      if (event?.key !== 'Escape') return;
+      const currentToast = document.getElementById('giro-toast');
+      if (currentToast && !currentToast.classList.contains('giro-toast--hidden')) {
+        hideToast();
+      }
+    });
+  }
 }
 
 /**
@@ -53,10 +152,19 @@ export function hideToast() {
   const toastEl = document.getElementById('giro-toast');
   if (!toastEl) return;
 
+  toastRenderSeq += 1;
   clearHideTimer();
+  remainingDurationMs = 0;
+  isHovered = false;
+  isFocusWithin = false;
 
   const activeEl = document.activeElement;
-  if (activeEl && toastEl.contains(activeEl) && typeof activeEl.blur === 'function') {
+  if (
+    activeEl &&
+    typeof toastEl.contains === 'function' &&
+    toastEl.contains(activeEl) &&
+    typeof activeEl.blur === 'function'
+  ) {
     activeEl.blur();
   }
 
@@ -66,7 +174,7 @@ export function hideToast() {
 }
 
 /**
- * Exibe uma notificação flutuante com auto-fechamento.
+ * Exibe uma notificação flutuante com auto-fechamento e suporte acessível a leitores de tela.
  * @param {string|{ title?: string, message: string, type?: 'info'|'success'|'error', duration?: number }} input
  * @param {'info'|'success'|'error'} [fallbackType]
  */
@@ -90,6 +198,7 @@ export function showToast(input, fallbackType = 'info') {
   const type = options.type && TYPE_CONFIG[options.type] ? options.type : 'info';
   const cfg = TYPE_CONFIG[type];
   const duration = Number.isFinite(options.duration) ? options.duration : DEFAULT_TOAST_DURATION_MS;
+  const renderSeq = ++toastRenderSeq;
 
   toastEl.classList.remove('giro-toast--hidden', 'giro-toast--success', 'giro-toast--error');
   toastEl.setAttribute('role', cfg.role);
@@ -101,14 +210,22 @@ export function showToast(input, fallbackType = 'info') {
   }
 
   badgeEl.textContent = cfg.badge;
-  titleEl.textContent = options.title || cfg.defaultTitle;
-  messageEl.textContent = options.message || '';
 
-  clearHideTimer();
+  const nextTitle = options.title || cfg.defaultTitle;
+  const nextMessage = options.message || '';
+  const applyTextContent = () => {
+    if (renderSeq !== toastRenderSeq) return;
+    titleEl.textContent = nextTitle;
+    messageEl.textContent = nextMessage;
+  };
 
-  if (duration > 0) {
-    hideTimerId = setTimeout(() => {
-      hideToast();
-    }, duration);
+  titleEl.textContent = '';
+  messageEl.textContent = '';
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(applyTextContent);
+  } else {
+    applyTextContent();
   }
+
+  scheduleHideTimer(duration);
 }

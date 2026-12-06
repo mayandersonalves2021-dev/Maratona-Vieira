@@ -78,7 +78,7 @@ function buildComparativoFinanceiroHtml(chamado) {
           Perda vs Ganho
         </span>
         <span
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-giro-orange-soft border border-giro-orange/25 text-xs font-mono font-bold text-giro-orange"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-giro-orange-soft border border-giro-orange/25 text-xs font-mono font-bold text-giro-orange-text"
           title="Multiplicador de retorno sobre o custo do insumo"
         >
           ROI ${roiMultiplicador.toFixed(1)}x
@@ -102,7 +102,7 @@ function buildComparativoFinanceiroHtml(chamado) {
         <div>
           <div class="flex items-center justify-between gap-2 text-xs mb-1">
             <span class="font-medium text-slate-600">Perda Estimada</span>
-            <span class="font-mono font-bold text-giro-orange">${escapeHtml(formatCurrencyBRL(perdaEstimada))}</span>
+            <span class="font-mono font-bold text-giro-orange-text">${escapeHtml(formatCurrencyBRL(perdaEstimada))}</span>
           </div>
           <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Perda Estimada" aria-valuenow="${Math.round(perdaPct)}" aria-valuemin="0" aria-valuemax="100">
             <div
@@ -225,9 +225,9 @@ export function buildCardImpactoFinanceiroHtml(chamado = {}) {
             </span>
           </div>
 
-          <h4 class="m-0 font-display font-bold text-base text-giro-petrol leading-snug break-words">
+          <h3 class="m-0 font-display font-bold text-base text-giro-petrol leading-snug break-words">
             ${escapeHtml(item.titulo || 'Chamado sem título')}
-          </h4>
+          </h3>
         </div>
 
         <div class="flex flex-col items-center shrink-0" title="Total de ocorrências agrupadas">

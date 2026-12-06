@@ -10,7 +10,30 @@ import {
 } from '../utils/formatters.js';
 
 /**
- * Monta os badges de contagem por setor (ex.: Padaria (1), Frios (1)).
+ * Converte um valor numérico desconhecido em número finito não negativo.
+ * @param {unknown} value
+ * @returns {number}
+ */
+function toNonNegativeNumber(value) {
+  if (typeof value === 'boolean' || value === null || value === undefined || value === '') {
+    return 0;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+/**
+ * Resolve o array de setores aceitando `contagemPorSetor` ou `setores`.
+ * @param {object} chamado
+ * @returns {Array<{ setor: string, quantidade: number }>}
+ */
+function resolveSetores(chamado) {
+  const rawSetores = chamado?.contagemPorSetor ?? chamado?.setores ?? [];
+  return Array.isArray(rawSetores) ? rawSetores : [];
+}
+
+/**
+ * Monta os badges de contagem por setor (ex.: Padaria (1), Frios (0)).
  * @param {Array<{ setor: string, quantidade: number }>} contagemPorSetor
  * @returns {string}
  */
@@ -21,11 +44,10 @@ function buildSetoresBadgesHtml(contagemPorSetor = []) {
 
   return contagemPorSetor
     .map((entry) => {
-      const parsedQtd = Number(entry?.quantidade);
-      const qtd = Number.isFinite(parsedQtd) ? parsedQtd : 0;
+      const qtd = toNonNegativeNumber(entry?.quantidade);
       return `
         <span class="badge-setor">
-          <span>${escapeHtml(entry?.setor)}</span>
+          <span>${escapeHtml(entry?.setor || 'Setor')}</span>
           <span class="badge-setor__qtd">(${qtd})</span>
         </span>
       `;
@@ -39,46 +61,51 @@ function buildSetoresBadgesHtml(contagemPorSetor = []) {
  * @param {{ showModuleLabel?: boolean, renderFooter?: (chamado: object) => string }} [options]
  * @returns {string}
  */
-export function buildCardChamadoAgrupadoHtml(chamado, options = {}) {
-  const setores = Array.isArray(chamado.contagemPorSetor)
-    ? chamado.contagemPorSetor
-    : Array.isArray(chamado.setores)
-      ? chamado.setores
-      : [];
-  const totalOcorrencias = Number(chamado.totalOcorrencias) || setores.reduce((acc, s) => acc + (Number(s.quantidade) || 0), 0) || 1;
-  const isMelhoria = chamado.modulo === MODULOS.MELHORIAS_CONTINUAS;
-  const isEscalonado = isChamadoEscalonado(chamado);
+export function buildCardChamadoAgrupadoHtml(chamado = {}, options = {}) {
+  const item = chamado && typeof chamado === 'object' ? chamado : {};
+  const setores = resolveSetores(item);
+  const somaSetores = setores.reduce((acc, s) => acc + toNonNegativeNumber(s?.quantidade), 0);
+  const hasExplicitTotal =
+    item.totalOcorrencias !== undefined &&
+    item.totalOcorrencias !== null &&
+    item.totalOcorrencias !== '' &&
+    typeof item.totalOcorrencias !== 'boolean' &&
+    Number.isFinite(Number(item.totalOcorrencias));
+  const totalOcorrencias = hasExplicitTotal ? toNonNegativeNumber(item.totalOcorrencias) : somaSetores;
 
-  const statusMeta = getStatusMeta(chamado.status);
-  const slaInfo = formatSlaRemaining(chamado.slaRestanteMinutos);
-  const observacoes = Array.isArray(chamado.observacoes) ? chamado.observacoes : [];
+  const isMelhoria = item.modulo === MODULOS.MELHORIAS_CONTINUAS;
+  const isEscalonado = isChamadoEscalonado(item);
+
+  const statusMeta = getStatusMeta(item.status);
+  const slaInfo = formatSlaRemaining(item.slaRestanteMinutos);
+  const observacoes = Array.isArray(item.observacoes) ? item.observacoes : [];
   const ultimaObs = observacoes.length > 0 ? observacoes[observacoes.length - 1] : '';
 
   const cardClasses = isEscalonado ? 'card-agrupado card-agrupado--escalonado' : 'card-agrupado';
-  const footerHtml = typeof options.renderFooter === 'function' ? options.renderFooter(chamado) : '';
+  const footerHtml = typeof options.renderFooter === 'function' ? options.renderFooter(item) : '';
 
   return `
-    <article class="${cardClasses} flex flex-col justify-between gap-3" data-chamado-id="${escapeHtml(chamado.id)}">
+    <article class="${cardClasses} flex flex-col justify-between gap-3" data-chamado-id="${escapeHtml(item.id ?? '')}">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="status-pill ${statusMeta.className}">${escapeHtml(statusMeta.label)}</span>
+            <span class="status-pill ${escapeHtml(statusMeta.className)}">${escapeHtml(statusMeta.label)}</span>
             ${
               isEscalonado
-                ? `<span class="status-pill status-pill--escalonado">Escalonado • ${escapeHtml(getNivelEscalonamentoLabel(chamado.nivelAtual))}</span>`
+                ? `<span class="status-pill status-pill--escalonado">Escalonado • ${escapeHtml(getNivelEscalonamentoLabel(item.nivelAtual))}</span>`
                 : isMelhoria
                   ? ''
-                  : `<span class="text-[11px] font-mono text-slate-500 px-2 py-0.5 rounded bg-slate-100">${escapeHtml(getNivelEscalonamentoLabel(chamado.nivelAtual))}</span>`
+                  : `<span class="text-[11px] font-mono text-slate-500 px-2 py-0.5 rounded bg-slate-100">${escapeHtml(getNivelEscalonamentoLabel(item.nivelAtual))}</span>`
             }
             ${
               options.showModuleLabel
-                ? `<span class="text-[11px] font-semibold text-giro-petrol bg-giro-petrol-soft px-2 py-0.5 rounded-full">${escapeHtml(getModuloLabel(chamado.modulo))}</span>`
+                ? `<span class="text-[11px] font-semibold text-giro-petrol bg-giro-petrol-soft px-2 py-0.5 rounded-full">${escapeHtml(getModuloLabel(item.modulo))}</span>`
                 : ''
             }
           </div>
 
           <h4 class="m-0 font-display font-bold text-base text-giro-petrol leading-snug break-words">
-            ${escapeHtml(chamado.titulo)}
+            ${escapeHtml(item.titulo || 'Chamado sem título')}
           </h4>
         </div>
 
@@ -102,7 +129,7 @@ export function buildCardChamadoAgrupadoHtml(chamado, options = {}) {
         </div>
 
         ${
-          !isMelhoria && chamado.status !== STATUS_CHAMADO.RESOLVIDO
+          !isMelhoria && item.status !== STATUS_CHAMADO.RESOLVIDO
             ? `<span class="sla-chip ${slaInfo.urgent ? 'sla-chip--urgente' : ''}">${escapeHtml(slaInfo.text)}</span>`
             : ''
         }
