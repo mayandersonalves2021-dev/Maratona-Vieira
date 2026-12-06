@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Giro Operacional — Seleção de Perfil</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="assets/js/config/tailwind.config.js"></script>
+    <link rel="stylesheet" href="assets/css/main.css" />
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <header class="bg-giro-petrol text-white border-b-4 border-giro-orange">
+      <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-giro-orange font-display font-extrabold text-xl shadow-sm">
+            GO
+          </span>
+          <div>
+            <h1 class="m-0 font-display font-bold text-xl leading-tight">Giro Operacional</h1>
+            <p class="m-0 text-xs text-slate-300">
+              Comunicação em Tempo Real &amp; Termômetro de Loja
+            </p>
+          </div>
+        </div>
+        <span class="font-mono text-xs px-3 py-1 rounded-full bg-white/10 border border-white/15 text-slate-200">
+          Integração Interna / PDV
+        </span>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-10">
+      <div class="max-w-2xl mb-8">
+        <span class="inline-block text-xs font-mono font-semibold uppercase tracking-wider text-giro-orange bg-giro-orange-soft px-3 py-1 rounded-full">
+          Seleção de Acesso Simulado
+        </span>
+        <h2 class="mt-3 mb-2 font-display font-extrabold text-2xl sm:text-3xl text-giro-petrol">
+          Escolha a visão do sistema interno
+        </h2>
+        <p class="m-0 text-sm sm:text-base text-slate-600 leading-relaxed">
+          Simule o acesso direto pelo terminal da loja como colaborador de setor ou abra o painel executivo da liderança.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Card Colaborador -->
+        <section class="card-agrupado flex flex-col justify-between gap-6 border-t-4 border-t-giro-orange">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="status-pill status-pill--em-acao">Ponta da Operação</span>
+              <span class="font-mono text-xs text-slate-500">4 Módulos</span>
+            </div>
+            <h3 class="m-0 font-display font-bold text-xl text-giro-petrol">
+              Central do Colaborador
+            </h3>
+            <p class="mt-2 mb-5 text-sm text-slate-600 leading-relaxed">
+              Reporte falta de insumos, alerte sobre filas nos caixas, registre demandas dos clientes e vote em melhorias contínuas.
+            </p>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+              <label for="entry-setor-select" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">
+                Setor inicial do colaborador
+              </label>
+              <select
+                id="entry-setor-select"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-giro-petrol focus:outline-none focus:ring-2 focus:ring-giro-orange"
+              >
+                <option value="Padaria">Padaria (Ana Paula)</option>
+                <option value="Frios">Frios (Carlos Silva)</option>
+                <option value="Caixas">Caixas (Mariana Costa)</option>
+                <option value="Hortifruti">Hortifruti (João Mendes)</option>
+                <option value="Entrada">Entrada (Lucas Rocha)</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btn-entrar-colaborador" type="button" class="btn-giro btn-giro--primary w-full py-3">
+            Entrar como Colaborador →
+          </button>
+        </section>
+
+        <!-- Card Gerência -->
+        <section class="card-agrupado flex flex-col justify-between gap-6 border-t-4 border-t-giro-petrol">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="status-pill status-pill--escalonado">Supervisão &amp; Diretoria</span>
+              <span class="font-mono text-xs text-slate-500">Perda vs. Ganho</span>
+            </div>
+            <h3 class="m-0 font-display font-bold text-xl text-giro-petrol">
+              Painel Gerencial
+            </h3>
+            <p class="mt-2 mb-5 text-sm text-slate-600 leading-relaxed">
+              Acompanhe chamados escalonados por SLA ou múltiplos setores e compare o custo de reposição com a perda estimada no PDV.
+            </p>
+
+            <div class="bg-giro-petrol-soft border border-giro-petrol/15 rounded-xl p-4 text-xs text-giro-petrol leading-relaxed">
+              <strong class="block font-semibold mb-1">Escalonamento automático</strong>
+              Chamados reportados por 2 ou mais setores sobem para N2 Gerência e destacam o impacto financeiro em R$/dia.
+            </div>
+          </div>
+
+          <button id="btn-entrar-gerencia" type="button" class="btn-giro btn-giro--petrol w-full py-3">
+            Entrar como Gerência →
+          </button>
+        </section>
+      </div>
+
+      <div class="mt-8 card-agrupado flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50">
+        <div>
+          <p class="m-0 text-sm font-semibold text-giro-petrol">Modo de comunicação com o Backend</p>
+          <p class="m-0 text-xs text-slate-600">
+            Por padrão tenta <code class="font-mono">http://localhost:8080/api</code> e usa simulação local automaticamente se a API estiver offline.
+          </p>
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-giro-petrol cursor-pointer shrink-0">
+          <input id="toggle-force-mock" type="checkbox" class="w-4 h-4 accent-[#F96302]" />
+          Forçar modo demo offline
+        </label>
+      </div>
+    </main>
+
+    <script type="module">
+      import { getActiveSession, setActiveSector, storage } from './assets/js/config/env.js';
+
+      const setorSelect = document.getElementById('entry-setor-select');
+      const btnColaborador = document.getElementById('btn-entrar-colaborador');
+      const btnGerencia = document.getElementById('btn-entrar-gerencia');
+      const forceMockCheckbox = document.getElementById('toggle-force-mock');
+
+      const session = getActiveSession();
+      if (setorSelect && session.setorNome) {
+        setorSelect.value = session.setorNome;
+      }
+
+      if (forceMockCheckbox) {
+        forceMockCheckbox.checked = storage.getItem('giro_force_mock') === 'true';
+        forceMockCheckbox.addEventListener('change', () => {
+          storage.setItem('giro_force_mock', forceMockCheckbox.checked ? 'true' : 'false');
+        });
+      }
+
+      btnColaborador?.addEventListener('click', () => {
+        setActiveSector(setorSelect?.value || 'Padaria');
+        window.location.href = 'colaborador.html';
+      });
+
+      btnGerencia?.addEventListener('click', () => {
+        storage.setItem('giro_perfil', 'GERENTE');
+        storage.setItem('giro_token', 'token-gerente-loja');
+        storage.setItem('giro_usuario_nome', 'Gerência Loja');
+        window.location.href = 'gerencia.html';
+      });
+    </script>
+  </body>
+</html>
