@@ -10,6 +10,7 @@ export const STORAGE_KEYS = Object.freeze({
   API_MODE: 'giro_api_mode',
   MOCK_CHAMADOS: 'giro_mock_chamados',
   MOCK_VOTOS: 'giro_mock_votos',
+  MOCK_RECEITA_PROTEGIDA: 'giro_mock_receita_protegida',
 });
 
 function withStorageFallback(localAction, memoryAction) {
@@ -196,7 +197,7 @@ export function setActiveSector(sectorName) {
 
 /**
  * Sincroniza dados reais de sessão retornados pelo endpoint /api/me.
- * @param {{ usuarioId?: number|string, nome?: string, perfil?: string, setor?: string }} [context]
+ * @param {{ usuarioId?: number|string, nome?: string, perfil?: string, setor?: string|{ id?: number, nome?: string } }} [context]
  */
 export function updateRemoteSessionContext({ usuarioId, nome, perfil, setor } = {}) {
   if (usuarioId !== undefined && usuarioId !== null && String(usuarioId).trim() !== '') {
@@ -208,8 +209,9 @@ export function updateRemoteSessionContext({ usuarioId, nome, perfil, setor } = 
   if (perfil !== undefined && perfil !== null && String(perfil).trim() !== '') {
     storage.setItem(STORAGE_KEYS.PERFIL, String(perfil).trim());
   }
-  if (setor !== undefined && setor !== null && String(setor).trim() !== '') {
-    storage.setItem(STORAGE_KEYS.SETOR, String(setor).trim());
+  const setorNome = setor && typeof setor === 'object' ? setor.nome : setor;
+  if (setorNome !== undefined && setorNome !== null && String(setorNome).trim() !== '') {
+    storage.setItem(STORAGE_KEYS.SETOR, String(setorNome).trim());
   }
   return getActiveSession();
 }
