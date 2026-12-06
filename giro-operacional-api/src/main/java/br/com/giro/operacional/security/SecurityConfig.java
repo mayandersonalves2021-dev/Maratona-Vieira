@@ -56,7 +56,19 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(
+                                "/",
+                                "/index.html",
+                                "/colaborador.html",
+                                "/gerencia.html",
+                                "/partials/**",
+                                "/assets/**",
+                                "/favicon.ico",
+                                "/error",
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**"
+                        ).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/me").hasAnyRole("COLABORADOR", "SUPERVISOR", "GERENTE", "DIRETOR")
                         .requestMatchers(HttpMethod.POST, "/api/ocorrencias").hasAnyRole("COLABORADOR", "SUPERVISOR", "GERENTE", "DIRETOR")

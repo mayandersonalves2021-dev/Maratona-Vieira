@@ -133,8 +133,20 @@ export const DEMO_SECTORS = [
   },
 ];
 
+const STATIC_DEV_PORTS = new Set(['5500', '5501', '3000', '5173', '4173', '8000']);
+
+function resolveDefaultApiBaseUrl() {
+  if (typeof window !== 'undefined' && window.location) {
+    const { protocol, origin, port } = window.location;
+    if ((protocol === 'http:' || protocol === 'https:') && origin && !STATIC_DEV_PORTS.has(String(port || ''))) {
+      return `${origin}/api`;
+    }
+  }
+  return 'http://localhost:8080/api';
+}
+
 export const ENV = {
-  API_BASE_URL: 'http://localhost:8080/api',
+  API_BASE_URL: resolveDefaultApiBaseUrl(),
   USE_MOCK_FALLBACK: true,
   FORCE_MOCK: false,
 };
