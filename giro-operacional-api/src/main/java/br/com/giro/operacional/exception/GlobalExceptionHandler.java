@@ -3,6 +3,8 @@ package br.com.giro.operacional.exception;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -13,6 +15,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     public ResponseEntity<Map<String, Object>> handleRecursoNaoEncontrado(RecursoNaoEncontradoException ex) {
@@ -36,6 +40,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAcessoNegado(AccessDeniedException ex) {
         return buildResponse(HttpStatus.FORBIDDEN, "Acesso negado", "Você não tem permissão para executar esta operação.", null);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleErroInesperado(Exception ex) {
+        LOGGER.error("Erro inesperado ao processar requisição", ex);
+        return buildResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Erro interno do servidor",
+                "Ocorreu um erro inesperado ao processar a requisição.",
+                null
+        );
     }
 
     private ResponseEntity<Map<String, Object>> buildResponse(
