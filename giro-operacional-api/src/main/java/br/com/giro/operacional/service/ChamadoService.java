@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -43,7 +44,10 @@ public class ChamadoService {
             Long setorId,
             String setorNome,
             Long usuarioId) {
-        return chamadoRepository.buscarComFiltros(modulo, status, nivelAtual, setorId, setorNome)
+        String setorNormalizado = (setorNome == null || setorNome.isBlank())
+                ? null
+                : setorNome.trim().toLowerCase(Locale.ROOT);
+        return chamadoRepository.buscarComFiltros(modulo, status, nivelAtual, setorId, setorNormalizado)
                 .stream()
                 .map(chamado -> toResponse(chamado, usuarioId))
                 .toList();
