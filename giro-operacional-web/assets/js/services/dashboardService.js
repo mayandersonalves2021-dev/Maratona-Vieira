@@ -13,6 +13,7 @@ import {
   roundCurrency,
 } from './chamadosService.js';
 import { readMockChamados } from './ocorrenciasService.js';
+import { obterUrgenciaChamado } from './urgenciaService.js';
 
 const EXECUTIVO_PERFIS = new Set(['GERENTE', 'DIRETOR']);
 const VALID_MODULOS = new Set(Object.values(MODULOS));
@@ -56,11 +57,34 @@ function createAbortError() {
   return error;
 }
 
+function resolveUrgenciaFields(item) {
+  const storedUrgencia = obterUrgenciaChamado(item?.id);
+  const urgenciaInfo =
+    storedUrgencia ||
+    (item?.urgenciaInfo && typeof item.urgenciaInfo === 'object'
+      ? { ...item.urgenciaInfo }
+      : null);
+  const urgenciaSupervisor = Boolean(urgenciaInfo || item?.urgenciaSupervisor);
+  const escalonado =
+    urgenciaSupervisor && item?.status !== STATUS_CHAMADO.RESOLVIDO
+      ? true
+      : isChamadoEscalonado(item);
+
+  return {
+    escalonado,
+    urgenciaSupervisor,
+    urgenciaInfo: urgenciaInfo || null,
+  };
+}
+
 function sortDashboardChamados(chamados) {
   return [...chamados].sort((a, b) => {
     const aRes = a.status === STATUS_CHAMADO.RESOLVIDO ? 1 : 0;
     const bRes = b.status === STATUS_CHAMADO.RESOLVIDO ? 1 : 0;
     if (aRes !== bRes) return aRes - bRes;
+    const aUrg = a.urgenciaSupervisor === true ? 1 : 0;
+    const bUrg = b.urgenciaSupervisor === true ? 1 : 0;
+    if (aUrg !== bUrg) return bUrg - aUrg;
     const aEsc = a.escalonado ? 1 : 0;
     const bEsc = b.escalonado ? 1 : 0;
     if (aEsc !== bEsc) return bEsc - aEsc;
@@ -70,6 +94,7 @@ function sortDashboardChamados(chamados) {
 
 async function enrichDashboardChamado(chamado, { signal } = {}) {
   const item = chamado && typeof chamado === 'object' ? chamado : {};
+  const urgenciaFields = resolveUrgenciaFields(item);
   const inlinePerda = parseFiniteNumber(item.perdaEstimadaReais);
   const inlineCusto = parseFiniteNumber(item.custoReposicaoRef);
 
@@ -88,7 +113,7 @@ async function enrichDashboardChamado(chamado, { signal } = {}) {
       perdaEstimadaReais,
       roi: roiMultiplicador,
       roiMultiplicador,
-      escalonado: isChamadoEscalonado(item),
+      ...urgenciaFields,
     };
   }
 
@@ -111,7 +136,7 @@ async function enrichDashboardChamado(chamado, { signal } = {}) {
     perdaEstimadaReais: resolvedImpacto.perdaEstimadaReais,
     roi: resolvedImpacto.roiMultiplicador,
     roiMultiplicador: resolvedImpacto.roiMultiplicador,
-    escalonado: isChamadoEscalonado(item),
+    ...urgenciaFields,
   };
 }
 
@@ -197,13 +222,14 @@ export async function buscarDashboardExecutivo({ signal } = {}) {
       const enriquecidos = sortDashboardChamados(
         visiveis.map((chamado) => {
           const impacto = calcularImpactoLocal(chamado);
+          const urgenciaFields = resolveUrgenciaFields(chamado);
           return {
             ...chamado,
             custoReposicaoRef: impacto.custoReposicaoRef,
             perdaEstimadaReais: impacto.perdaEstimadaReais,
             roi: impacto.roiMultiplicador,
             roiMultiplicador: impacto.roiMultiplicador,
-            escalonado: isChamadoEscalonado(chamado),
+            ...urgenciaFields,
           };
         }),
       );
