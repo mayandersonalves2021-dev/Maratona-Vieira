@@ -30,7 +30,7 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   const session = getActiveSession();
-  const forceMock = getForceMock() || ENV.FORCE_MOCK;
+  const forceMock = getForceMock();
   const shouldUseLocalDemo =
     session.hasBackendToken === false &&
     ENV.USE_MOCK_FALLBACK &&
@@ -58,6 +58,9 @@ export async function apiRequest(endpoint, options = {}) {
     headers['Content-Type'] = 'application/json';
   }
 
+  const method = String(fetchOptions.method || 'GET').toUpperCase();
+  const isLiveMutation = method !== 'GET' && getApiMode() === 'live';
+
   const controller = new AbortController();
   let timedOut = false;
   let timeoutId;
@@ -77,49 +80,86 @@ export async function apiRequest(endpoint, options = {}) {
     }, timeoutMs);
   }
 
-  let response;
   try {
-    response = await fetch(`${ENV.API_BASE_URL}${endpoint}`, {
-      ...fetchOptions,
-      signal: controller.signal,
-      headers,
-    });
-  } catch (networkError) {
-    if (callerSignal?.aborted && !timedOut) {
-      throw networkError;
+    let response;
+    try {
+      response = await fetch(`${ENV.API_BASE_URL}${endpoint}`, {
+        ...fetchOptions,
+        signal: controller.signal,
+        headers,
+      });
+    } catch (networkError) {
+      if (callerSignal?.aborted && !timedOut) {
+        if (networkError?.name === 'AbortError') {
+          throw networkError;
+        }
+        const abortError = new Error('Requisição cancelada.');
+        abortError.name = 'AbortError';
+        throw abortError;
+      }
+      if (isLiveMutation) {
+        throw new Error(
+          'Tempo limite esgotado ou falha de conexão ao enviar alteração ao servidor. Tente novamente.',
+        );
+      }
+      if (ENV.USE_MOCK_FALLBACK && typeof mockHandler === 'function') {
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId);
+          timeoutId = undefined;
+        }
+        storage.setItem(STORAGE_KEYS.API_MODE, 'mock');
+        return await mockHandler();
+      }
+      throw new Error(`Falha de conexão com a API: ${networkError.message}`);
     }
-    if (ENV.USE_MOCK_FALLBACK && typeof mockHandler === 'function') {
-      storage.setItem(STORAGE_KEYS.API_MODE, 'mock');
-      return await mockHandler();
+
+    storage.setItem(STORAGE_KEYS.API_MODE, 'live');
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      throw new Error(errorBody.mensagem || errorBody.message || `Erro HTTP ${response.status}`);
     }
-    throw new Error(`Falha de conexão com a API: ${networkError.message}`);
+
+    if (response.status === 204) {
+      return null;
+    }
+
+    let rawBody;
+    try {
+      rawBody = await response.text();
+    } catch (bodyError) {
+      if (callerSignal?.aborted && !timedOut) {
+        if (bodyError?.name === 'AbortError') {
+          throw bodyError;
+        }
+        const abortError = new Error('Requisição cancelada.');
+        abortError.name = 'AbortError';
+        throw abortError;
+      }
+      if (timedOut) {
+        throw new Error(
+          method !== 'GET'
+            ? 'Tempo limite esgotado ou falha de conexão ao enviar alteração ao servidor. Tente novamente.'
+            : `Tempo limite de ${timeoutMs}ms excedido ao ler resposta de ${endpoint}`,
+        );
+      }
+      throw bodyError;
+    }
+
+    if (!rawBody || !rawBody.trim()) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(rawBody);
+    } catch {
+      throw new Error(`Resposta inválida (não JSON) recebida de ${endpoint}`);
+    }
   } finally {
     if (timeoutId !== undefined) {
       clearTimeout(timeoutId);
     }
     callerSignal?.removeEventListener('abort', onCallerAbort);
-  }
-
-  storage.setItem(STORAGE_KEYS.API_MODE, 'live');
-
-  if (!response.ok) {
-    const errorBody = await response.json().catch(() => ({}));
-    throw new Error(errorBody.mensagem || errorBody.message || `Erro HTTP ${response.status}`);
-  }
-
-  if (response.status === 204) {
-    return null;
-  }
-
-  const rawBody = await response.text();
-  if (!rawBody || !rawBody.trim()) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(rawBody);
-  } catch {
-    throw new Error(`Resposta inválida (não JSON) recebida de ${endpoint}`);
   }
 }
 
@@ -128,7 +168,7 @@ export async function apiRequest(endpoint, options = {}) {
  * @returns {'live'|'mock'}
  */
 export function getApiMode() {
-  if (getForceMock() || ENV.FORCE_MOCK) {
+  if (getForceMock()) {
     return 'mock';
   }
   return storage.getItem(STORAGE_KEYS.API_MODE) === 'mock' ? 'mock' : 'live';
