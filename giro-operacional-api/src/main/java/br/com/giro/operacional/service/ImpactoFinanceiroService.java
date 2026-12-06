@@ -5,6 +5,7 @@ import br.com.giro.operacional.domain.HistoricoStatus;
 import br.com.giro.operacional.domain.MetricaPdvSetor;
 import br.com.giro.operacional.domain.OcorrenciaSetor;
 import br.com.giro.operacional.domain.Setor;
+import br.com.giro.operacional.domain.enums.ModuloOperacional;
 import br.com.giro.operacional.domain.enums.StatusChamado;
 import br.com.giro.operacional.dto.response.ChamadoAgrupadoResponse;
 import br.com.giro.operacional.dto.response.DashboardExecutivoResponse;
@@ -20,9 +21,11 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +35,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class ImpactoFinanceiroService {
 
     private static final String FAIXA_PADRAO = "GERAL";
+    private static final BigDecimal ZERO_BRL = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    private static final BigDecimal ZERO_FATOR = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+    private static final BigDecimal MIN_HORAS_JANELA = new BigDecimal("1.00");
+    private static final BigDecimal MAX_HORAS_JANELA = new BigDecimal("8.00");
+    private static final Set<ModuloOperacional> MODULOS_COM_PERDA_PDV = EnumSet.of(
+            ModuloOperacional.LOGISTICA_INSUMOS,
+            ModuloOperacional.SUPORTE_OPERACIONAL
+    );
 
     private final ChamadoAgrupadoRepository chamadoRepository;
     private final OcorrenciaSetorRepository ocorrenciaRepository;
@@ -48,23 +59,55 @@ public class ImpactoFinanceiroService {
         }
 
         Setor setorPrincipal = ocorrencias.get(0).getSetor();
-        MetricaPdvSetor metrica = metricaRepository.findBySetorIdAndFaixaHora(setorPrincipal.getId(), FAIXA_PADRAO)
-                .orElseThrow(() -> new RecursoNaoEncontradoException(
-                        "Métrica PDV não encontrada para o setor: " + setorPrincipal.getNome()));
+        BigDecimal horasEmAberto = calcularHorasEfetivas(chamado);
 
-        LocalDateTime fim = resolverDataFim(chamado);
-        long minutosAbertos = Math.max(1L, Duration.between(chamado.getCriadoEm(), fim).toMinutes());
-        BigDecimal horasEmAberto = BigDecimal.valueOf(minutosAbertos)
-                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+        if (!MODULOS_COM_PERDA_PDV.contains(chamado.getModulo())) {
+            return new ImpactoFinanceiroResponse(
+                    chamado.getId(),
+                    chamado.getTitulo(),
+                    chamado.getStatus(),
+                    setorPrincipal.getNome(),
+                    horasEmAberto,
+                    ZERO_BRL,
+                    ZERO_FATOR,
+                    ZERO_BRL,
+                    ZERO_BRL,
+                    ZERO_BRL
+            );
+        }
 
-        BigDecimal perdaEstimada = metrica.getVendaMediaHora()
-                .multiply(horasEmAberto)
-                .multiply(metrica.getFatorImpacto())
-                .setScale(2, RoundingMode.HALF_UP);
+        Map<String, Setor> setoresUnicos = new LinkedHashMap<>();
+        for (OcorrenciaSetor ocorrencia : ocorrencias) {
+            Setor setor = ocorrencia.getSetor();
+            if (setor != null && setor.getNome() != null) {
+                setoresUnicos.putIfAbsent(setor.getNome(), setor);
+            }
+        }
 
+        MetricaPdvSetor metricaPrincipal = null;
+        BigDecimal perdaTotal = BigDecimal.ZERO;
+        BigDecimal custoTotal = BigDecimal.ZERO;
+
+        for (Setor setor : setoresUnicos.values()) {
+            MetricaPdvSetor metrica = metricaRepository.findBySetorIdAndFaixaHora(setor.getId(), FAIXA_PADRAO)
+                    .orElseThrow(() -> new RecursoNaoEncontradoException(
+                            "Métrica PDV não encontrada para o setor: " + setor.getNome()));
+            if (metricaPrincipal == null) {
+                metricaPrincipal = metrica;
+            }
+            perdaTotal = perdaTotal.add(
+                    metrica.getVendaMediaHora()
+                            .multiply(horasEmAberto)
+                            .multiply(metrica.getFatorImpacto())
+            );
+            custoTotal = custoTotal.add(metrica.getCustoInsumoRef());
+        }
+
+        BigDecimal perdaEstimada = perdaTotal.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal custoReposicao = custoTotal.setScale(2, RoundingMode.HALF_UP);
         BigDecimal receitaProtegida = chamado.getStatus() == StatusChamado.RESOLVIDO
-                ? metrica.getVendaMediaHora().multiply(metrica.getFatorImpacto()).setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                ? perdaEstimada.subtract(custoReposicao).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)
+                : ZERO_BRL;
 
         return new ImpactoFinanceiroResponse(
                 chamado.getId(),
@@ -72,10 +115,10 @@ public class ImpactoFinanceiroService {
                 chamado.getStatus(),
                 setorPrincipal.getNome(),
                 horasEmAberto,
-                metrica.getVendaMediaHora(),
-                metrica.getFatorImpacto(),
+                metricaPrincipal.getVendaMediaHora(),
+                metricaPrincipal.getFatorImpacto(),
                 perdaEstimada,
-                metrica.getCustoInsumoRef(),
+                custoReposicao,
                 receitaProtegida
         );
     }
@@ -87,13 +130,18 @@ public class ImpactoFinanceiroService {
         long abertos = todos.stream().filter(c -> c.getStatus() != StatusChamado.RESOLVIDO).count();
         long resolvidos = todos.stream().filter(c -> c.getStatus() == StatusChamado.RESOLVIDO).count();
         long escalados = todos.stream()
-                .filter(c -> c.getStatus() != StatusChamado.RESOLVIDO && c.getNivelAtual() >= 2)
+                .filter(c -> c.getModulo() != ModuloOperacional.MELHORIAS_CONTINUAS
+                        && c.getStatus() != StatusChamado.RESOLVIDO
+                        && c.getNivelAtual() >= 2)
                 .count();
 
         BigDecimal perdaAcumulada = BigDecimal.ZERO;
         BigDecimal receitaProtegidaTotal = BigDecimal.ZERO;
 
         for (ChamadoAgrupado chamado : todos) {
+            if (!MODULOS_COM_PERDA_PDV.contains(chamado.getModulo())) {
+                continue;
+            }
             List<OcorrenciaSetor> ocorrencias = ocorrenciaRepository.findByChamadoIdOrderByCriadoEmAsc(chamado.getId());
             if (ocorrencias.isEmpty()) {
                 continue;
@@ -134,6 +182,20 @@ public class ImpactoFinanceiroService {
                 rankingGargalos,
                 criticos
         );
+    }
+
+    private BigDecimal calcularHorasEfetivas(ChamadoAgrupado chamado) {
+        LocalDateTime fim = resolverDataFim(chamado);
+        long minutosAbertos = Math.max(0L, Duration.between(chamado.getCriadoEm(), fim).toMinutes());
+        BigDecimal horasReais = BigDecimal.valueOf(minutosAbertos)
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+        if (horasReais.compareTo(MIN_HORAS_JANELA) < 0) {
+            return MIN_HORAS_JANELA;
+        }
+        if (horasReais.compareTo(MAX_HORAS_JANELA) > 0) {
+            return MAX_HORAS_JANELA;
+        }
+        return horasReais;
     }
 
     private LocalDateTime resolverDataFim(ChamadoAgrupado chamado) {

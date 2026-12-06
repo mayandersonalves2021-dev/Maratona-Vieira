@@ -57,12 +57,38 @@ function buildSetoresBadgesHtml(setores = []) {
     .join('');
 }
 
+const MODULOS_COM_PERDA_PDV = new Set([
+  MODULOS.LOGISTICA_INSUMOS,
+  MODULOS.SUPORTE_OPERACIONAL,
+]);
+
 /**
  * Calcula larguras proporcionais (0-100%) e monta o bloco comparativo Perda vs Ganho.
+ * Para módulos qualitativos (Melhorias e Feedbacks), exibe um resumo sem inflar perda PDV.
  * @param {object} chamado
  * @returns {string}
  */
 function buildComparativoFinanceiroHtml(chamado) {
+  const modulo = chamado?.modulo || MODULOS.LOGISTICA_INSUMOS;
+  if (!MODULOS_COM_PERDA_PDV.has(modulo)) {
+    const isMelhoria = modulo === MODULOS.MELHORIAS_CONTINUAS;
+    const tituloBloco = isMelhoria ? 'Impacto Qualitativo • Melhoria' : 'Demanda & Clima de Loja';
+    const descricaoBloco = isMelhoria
+      ? 'Sugestão da equipe com foco em produtividade e experiência — não entra na conta de perda de ruptura no PDV.'
+      : 'Feedback ouvido no salão ou pulso de sobrecarga — usado para abastecimento e escala, sem perda direta de ruptura.';
+
+    return `
+      <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3 space-y-1">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-giro-petrol">
+          ${escapeHtml(tituloBloco)}
+        </span>
+        <p class="m-0 text-xs text-slate-600 leading-relaxed">
+          ${escapeHtml(descricaoBloco)}
+        </p>
+      </div>
+    `;
+  }
+
   const custoReposicao = toNonNegativeNumber(chamado?.custoReposicaoRef);
   const perdaEstimada = toNonNegativeNumber(chamado?.perdaEstimadaReais);
   const roiMultiplicador = toNonNegativeNumber(chamado?.roiMultiplicador ?? chamado?.roi ?? 0);
@@ -124,11 +150,17 @@ function buildComparativoFinanceiroHtml(chamado) {
 function buildAcoesGerenciaisHtml(chamado) {
   const chamadoId = escapeHtml(chamado?.id ?? '');
   const status = chamado?.status;
+  const modulo = chamado?.modulo || MODULOS.LOGISTICA_INSUMOS;
+  const isOperacionalPdv = MODULOS_COM_PERDA_PDV.has(modulo);
+  const labelConcluir = isOperacionalPdv ? 'Liberar Compra Agora' : 'Aprovar e Concluir';
+  const labelResolvido = isOperacionalPdv
+    ? 'Resolvido • Receita protegida'
+    : 'Resolvido • Atendido pela gestão';
 
   if (status === STATUS_CHAMADO.RESOLVIDO) {
     return `
       <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-        <span class="status-pill status-pill--resolvido">Resolvido • Receita protegida</span>
+        <span class="status-pill status-pill--resolvido">${labelResolvido}</span>
       </div>
     `;
   }
@@ -142,7 +174,7 @@ function buildAcoesGerenciaisHtml(chamado) {
           data-chamado-id="${chamadoId}"
           data-novo-status="${STATUS_CHAMADO.RESOLVIDO}"
         >
-          Liberar Compra Agora
+          ${labelConcluir}
         </button>
       </div>
     `;
@@ -165,7 +197,7 @@ function buildAcoesGerenciaisHtml(chamado) {
           data-chamado-id="${chamadoId}"
           data-novo-status="${STATUS_CHAMADO.RESOLVIDO}"
         >
-          Liberar Compra Agora
+          ${labelConcluir}
         </button>
       </div>
     `;

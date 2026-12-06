@@ -8,8 +8,9 @@ import { apiRequest } from './apiClient.js';
 import { readMockChamados, writeMockChamados } from './ocorrenciasService.js';
 
 const MOCK_RECEITA_PROTEGIDA_KEY = STORAGE_KEYS.MOCK_RECEITA_PROTEGIDA;
-const RECEITA_PROTEGIDA_INICIAL = 42600.0;
-const HORAS_JANELA_DIA_BASE = 2.86;
+const RECEITA_PROTEGIDA_INICIAL = 3850.0;
+const MIN_HORAS_JANELA = 1.0;
+const MAX_HORAS_JANELA = 8.0;
 const LIDERANCA_PERFIS = new Set(['SUPERVISOR', 'GERENTE', 'DIRETOR']);
 const TRANSICAO_PERMITIDA_SET = new Set([STATUS_CHAMADO.EM_ACAO, STATUS_CHAMADO.RESOLVIDO]);
 const MODULOS_COM_PERDA_PDV = new Set([
@@ -120,10 +121,11 @@ function computeHorasEmAberto(chamado) {
   }
   const parsed = Date.parse(chamado?.criadoEm || '');
   if (!Number.isFinite(parsed)) {
-    return HORAS_JANELA_DIA_BASE;
+    return MIN_HORAS_JANELA;
   }
-  const diffHours = Math.max(0, (Date.now() - parsed) / 3_600_000);
-  return Math.max(HORAS_JANELA_DIA_BASE, Math.min(diffHours, 12));
+  const diffMinutes = Math.max(0, Math.floor((Date.now() - parsed) / 60_000));
+  const diffHours = Math.round((diffMinutes / 60) * 100) / 100;
+  return Math.max(MIN_HORAS_JANELA, Math.min(diffHours, MAX_HORAS_JANELA));
 }
 
 /**
