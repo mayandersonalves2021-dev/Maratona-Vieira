@@ -93,12 +93,14 @@ const MODULE_CONFIG = {
   },
 };
 
-let activeModulo = MODULOS.LOGISTICA_INSUMOS;
+let activeModulo = JORNAL_MODULO_KEY;
 let moduleRequestSeq = 0;
 let activeModuleAbortController = null;
 let currentSessionState = getActiveSession();
 let jornalFilter = 'todos';
 let lastLoadedChamados = [];
+let hasLoadedChamadosOnce = false;
+let backgroundChamadosPromise = null;
 
 function updateApiModeBadges() {
   const mode = getApiMode();
@@ -383,10 +385,38 @@ export function renderJornalModule() {
   updateJornalUnreadBadge();
 }
 
+function prefetchChamadosResumoEmSegundoPlano() {
+  if (hasLoadedChamadosOnce || backgroundChamadosPromise) {
+    return backgroundChamadosPromise;
+  }
+
+  backgroundChamadosPromise = listarChamados({})
+    .then((allChamados) => {
+      hasLoadedChamadosOnce = true;
+      lastLoadedChamados = Array.isArray(allChamados) ? allChamados : [];
+      updateGlobalSummary(lastLoadedChamados);
+      updateApiModeBadges();
+    })
+    .catch(() => {
+      // Mantém a navegação no Jornal desbloqueada mesmo se o resumo remoto falhar
+    })
+    .finally(() => {
+      backgroundChamadosPromise = null;
+    });
+
+  return backgroundChamadosPromise;
+}
+
 async function refreshCurrentModuleList(expectedSeq, sharedController) {
   const targetModulo = activeModulo;
   const config = MODULE_CONFIG[targetModulo];
   if (!config) return;
+
+  if (targetModulo === JORNAL_MODULO_KEY) {
+    renderJornalModule();
+    prefetchChamadosResumoEmSegundoPlano();
+    return;
+  }
 
   const ownsController = expectedSeq === undefined && sharedController === undefined;
   let controller = sharedController ?? null;
@@ -402,36 +432,12 @@ async function refreshCurrentModuleList(expectedSeq, sharedController) {
   }
 
   try {
-    if (targetModulo === JORNAL_MODULO_KEY) {
-      if (lastLoadedChamados.length === 0) {
-        try {
-          const allChamados = await listarChamados({}, { signal: controller?.signal });
-          if (seq !== moduleRequestSeq || targetModulo !== activeModulo || controller?.signal?.aborted) {
-            return;
-          }
-          lastLoadedChamados = Array.isArray(allChamados) ? allChamados : [];
-          updateGlobalSummary(lastLoadedChamados);
-          updateApiModeBadges();
-        } catch (error) {
-          if (error?.name === 'AbortError' || controller?.signal?.aborted) {
-            return;
-          }
-        }
-      }
-
-      if (seq !== moduleRequestSeq || targetModulo !== activeModulo || controller?.signal?.aborted) {
-        return;
-      }
-
-      renderJornalModule();
-      return;
-    }
-
     const allChamados = await listarChamados({}, { signal: controller?.signal });
     if (seq !== moduleRequestSeq || targetModulo !== activeModulo || controller?.signal?.aborted) {
       return;
     }
 
+    hasLoadedChamadosOnce = true;
     lastLoadedChamados = Array.isArray(allChamados) ? allChamados : [];
     updateGlobalSummary(lastLoadedChamados);
     updateApiModeBadges();
@@ -761,7 +767,11 @@ function handleAbrirLeituraJornal(jornalId) {
   if (!jornal) return;
 
   const canEdit = podeGerenciarJornal(currentSessionState.perfil);
-  openJornalLeituraModal(jornal, { canEdit });
+  const opened = openJornalLeituraModal(jornal, { canEdit });
+  if (opened === false) {
+    return;
+  }
+
   marcarJornalComoLido(jornal.id, currentSessionState.usuarioId);
 
   if (activeModulo === JORNAL_MODULO_KEY) {
@@ -910,31 +920,34 @@ function bindModuleContainerEvents() {
   if (moduloContainer.dataset) moduloContainer.dataset.bound = 'true';
 
   moduloContainer.addEventListener('click', (event) => {
-    const presetBtn = event.target.closest('.js-quick-preset');
+    const targetEl = event.target instanceof Element ? event.target : event.target?.parentElement;
+    if (!targetEl) return;
+
+    const presetBtn = targetEl.closest('.js-quick-preset');
     if (presetBtn) {
       handleQuickPresetClick(presetBtn);
       return;
     }
 
-    const apoiarBtn = event.target.closest('.js-btn-apoiar');
+    const apoiarBtn = targetEl.closest('.js-btn-apoiar');
     if (apoiarBtn) {
       handleApoiarClick(apoiarBtn);
       return;
     }
 
-    const urgenciaBtn = event.target.closest('.js-btn-enviar-urgencia');
+    const urgenciaBtn = targetEl.closest('.js-btn-enviar-urgencia');
     if (urgenciaBtn) {
       handleEnviarUrgenciaClick(urgenciaBtn);
       return;
     }
 
-    const novoJornalBtn = event.target.closest('#btn-novo-jornal');
+    const novoJornalBtn = targetEl.closest('#btn-novo-jornal');
     if (novoJornalBtn) {
       handleNovoJornalClick();
       return;
     }
 
-    const jornalFilterBtn = event.target.closest('[data-jornal-filter]');
+    const jornalFilterBtn = targetEl.closest('[data-jornal-filter]');
     if (jornalFilterBtn) {
       const nextFilter =
         jornalFilterBtn.dataset.jornalFilter === 'nao-lidos' ? 'nao-lidos' : 'todos';
@@ -945,35 +958,37 @@ function bindModuleContainerEvents() {
       return;
     }
 
-    const editarJornalBtn = event.target.closest('.js-btn-editar-jornal');
+    const editarJornalBtn = targetEl.closest('.js-btn-editar-jornal');
     if (editarJornalBtn) {
       event.stopPropagation();
       handleEditarJornalClick(editarJornalBtn.dataset.jornalId);
       return;
     }
 
-    const lerJornalBtn = event.target.closest('.js-btn-ler-jornal');
+    const lerJornalBtn = targetEl.closest('.js-btn-ler-jornal');
     if (lerJornalBtn) {
       handleAbrirLeituraJornal(lerJornalBtn.dataset.jornalId);
       return;
     }
 
-    const cardJornal = event.target.closest('.card-jornal[data-jornal-id]');
-    if (cardJornal && !event.target.closest('button, a')) {
+    const cardJornal = targetEl.closest('.card-jornal[data-jornal-id]');
+    if (cardJornal && !targetEl.closest('button, a')) {
       handleAbrirLeituraJornal(cardJornal.dataset.jornalId);
     }
   });
 
   moduloContainer.addEventListener('input', (event) => {
-    if (event.target.matches('input[name="titulo"]')) {
-      const form = event.target.closest('form');
+    const targetEl = event.target instanceof Element ? event.target : event.target?.parentElement;
+    if (targetEl?.matches('input[name="titulo"]')) {
+      const form = targetEl.closest('form');
       const hiddenKey = form?.querySelector('input[name="itemChave"]');
       if (hiddenKey) hiddenKey.value = '';
     }
   });
 
   moduloContainer.addEventListener('submit', (event) => {
-    const form = event.target.closest('form[data-modulo]');
+    const targetEl = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const form = targetEl?.closest('form[data-modulo]');
     if (!form) return;
     event.preventDefault();
     handleOcorrenciaSubmit(form);
@@ -1031,10 +1046,19 @@ export async function initColaboradorPage() {
       compressImage: comprimirImagemArquivo,
     });
     syncSectorSelectOptions();
-    await syncUserContext();
+    applySessionToDom(getActiveSession());
     updateJornalUnreadBadge();
     bindEvents();
+
+    const syncContextPromise = syncUserContext().then(() => {
+      updateJornalUnreadBadge();
+      if (activeModulo === JORNAL_MODULO_KEY) {
+        renderJornalModule();
+      }
+    });
+
     await switchModule(activeModulo);
+    await syncContextPromise;
   } catch (error) {
     renderBootErrorFallback(error);
     throw error;

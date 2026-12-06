@@ -44,19 +44,41 @@
         </div>
       </section>
 
-      <!-- Navegação dos 4 módulos operacionais + Jornal da Loja -->
-      <div role="tablist" aria-label="Módulos Operacionais" class="flex items-center gap-2.5 overflow-x-auto pb-1">
+      <!-- Navegação: Jornal da Loja (1ª aba) + 4 módulos operacionais -->
+      <div
+        role="tablist"
+        aria-label="Módulos Operacionais"
+        class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 pb-1"
+      >
         <button
-          id="tab-LOGISTICA_INSUMOS"
+          id="tab-JORNAL_LOJA"
           type="button"
           role="tab"
-          class="tab-modulo tab-modulo--active"
-          data-modulo="LOGISTICA_INSUMOS"
+          class="tab-modulo tab-modulo--active col-span-2 sm:col-span-1"
+          data-modulo="JORNAL_LOJA"
           aria-selected="true"
           tabindex="0"
           aria-controls="modulo-container"
         >
-          <span>1. Logística &amp; Insumos</span>
+          <span>1. Jornal da Loja</span>
+          <span
+            id="badge-jornal-nao-lidos"
+            class="badge-nao-lido hidden"
+            hidden
+            aria-label="jornais não lidos"
+          >0</span>
+        </button>
+        <button
+          id="tab-LOGISTICA_INSUMOS"
+          type="button"
+          role="tab"
+          class="tab-modulo"
+          data-modulo="LOGISTICA_INSUMOS"
+          aria-selected="false"
+          tabindex="-1"
+          aria-controls="modulo-container"
+        >
+          <span>2. Logística &amp; Insumos</span>
         </button>
         <button
           id="tab-SUPORTE_OPERACIONAL"
@@ -68,7 +90,7 @@
           tabindex="-1"
           aria-controls="modulo-container"
         >
-          <span>2. Suporte Operacional</span>
+          <span>3. Suporte Operacional</span>
         </button>
         <button
           id="tab-FEEDBACK_DEMANDA"
@@ -80,7 +102,7 @@
           tabindex="-1"
           aria-controls="modulo-container"
         >
-          <span>3. Feedbacks &amp; Demanda</span>
+          <span>4. Feedbacks &amp; Demanda</span>
         </button>
         <button
           id="tab-MELHORIAS_CONTINUAS"
@@ -92,25 +114,7 @@
           tabindex="-1"
           aria-controls="modulo-container"
         >
-          <span>4. Melhorias Contínuas</span>
-        </button>
-        <button
-          id="tab-JORNAL_LOJA"
-          type="button"
-          role="tab"
-          class="tab-modulo"
-          data-modulo="JORNAL_LOJA"
-          aria-selected="false"
-          tabindex="-1"
-          aria-controls="modulo-container"
-        >
-          <span>5. Jornal da Loja</span>
-          <span
-            id="badge-jornal-nao-lidos"
-            class="badge-nao-lido hidden"
-            hidden
-            aria-label="jornais não lidos"
-          >0</span>
+          <span>5. Melhorias Contínuas</span>
         </button>
       </div>
 
@@ -118,11 +122,11 @@
       <section
         id="modulo-container"
         role="tabpanel"
-        aria-labelledby="tab-LOGISTICA_INSUMOS"
-        class="min-h-[20rem]"
+        aria-labelledby="tab-JORNAL_LOJA"
+        class="min-w-0 min-h-[20rem]"
       >
         <div class="card-agrupado text-center py-10 text-sm text-slate-500">
-          Carregando módulo operacional...
+          Carregando Jornal da Loja...
         </div>
       </section>
     </main>

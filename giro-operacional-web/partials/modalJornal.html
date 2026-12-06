@@ -34,21 +34,21 @@
 
     <div class="modal-giro-body">
       <!-- Painel 1: Leitura Completa -->
-      <section id="modal-jornal-view-leitura" class="space-y-4 hidden" hidden>
-        <div id="modal-jornal-leitura-body" class="space-y-4"></div>
+      <section id="modal-jornal-view-leitura" class="min-w-0 space-y-4 hidden" hidden>
+        <div id="modal-jornal-leitura-body" class="min-w-0 space-y-4"></div>
 
-        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
           <button
             id="btn-modal-leitura-editar"
             type="button"
-            class="btn-giro btn-giro--outline btn-giro--sm hidden"
+            class="btn-giro btn-giro--outline btn-giro--sm w-full sm:w-auto justify-center hidden"
             hidden
           >
             Editar publicação
           </button>
           <button
             type="button"
-            class="btn-giro btn-giro--petrol btn-giro--sm js-modal-jornal-close"
+            class="btn-giro btn-giro--petrol btn-giro--sm w-full sm:w-auto justify-center js-modal-jornal-close"
           >
             Fechar
           </button>
@@ -56,11 +56,11 @@
       </section>
 
       <!-- Painel 2: Criar / Editar Jornal -->
-      <section id="modal-jornal-view-form" class="hidden" hidden>
-        <form id="form-jornal" class="space-y-4">
+      <section id="modal-jornal-view-form" class="min-w-0 hidden" hidden>
+        <form id="form-jornal" class="min-w-0 space-y-4">
           <input type="hidden" id="jornal-form-id" name="id" value="" />
 
-          <div>
+          <div class="min-w-0">
             <label for="jornal-input-titulo" class="block text-xs font-semibold text-giro-petrol mb-1">
               Título
             </label>
@@ -70,21 +70,21 @@
               type="text"
               maxlength="120"
               placeholder="Sugestão atendida pela gestão (padrão se vazio)"
-              class="input-giro"
+              class="input-giro w-full max-w-full min-w-0"
             />
           </div>
 
-          <div>
+          <div class="min-w-0">
             <label for="jornal-select-origem" class="block text-xs font-semibold text-giro-petrol mb-1">
               Rastreabilidade / Tarefa de Origem
             </label>
-            <select id="jornal-select-origem" name="origemChamadoId" class="input-giro">
+            <select id="jornal-select-origem" name="origemChamadoId" class="input-giro w-full max-w-full min-w-0">
               <option value="">Comunicado geral (sem tarefa vinculada)</option>
             </select>
-            <div id="jornal-origem-preview" class="mt-2"></div>
+            <div id="jornal-origem-preview" class="mt-2 min-w-0"></div>
           </div>
 
-          <div>
+          <div class="min-w-0">
             <div class="flex items-center justify-between gap-2 mb-1">
               <label for="jornal-input-descricao" class="block text-xs font-semibold text-giro-petrol">
                 Descrição (opcional)
@@ -92,7 +92,7 @@
               <span
                 id="jornal-descricao-counter"
                 aria-live="polite"
-                class="font-mono text-[11px] font-semibold text-slate-500"
+                class="font-mono text-[11px] font-semibold text-slate-500 shrink-0"
               >
                 0 / 500
               </span>
@@ -103,11 +103,11 @@
               rows="4"
               maxlength="500"
               placeholder="Descreva a ação realizada pela gestão e o benefício para a operação da loja"
-              class="input-giro resize-y"
+              class="input-giro w-full max-w-full min-w-0 resize-y"
             ></textarea>
           </div>
 
-          <div>
+          <div class="min-w-0">
             <label for="jornal-input-foto" class="block text-xs font-semibold text-giro-petrol mb-1">
               Foto (opcional)
             </label>
@@ -116,7 +116,7 @@
               name="foto"
               type="file"
               accept="image/*"
-              class="input-giro text-xs"
+              class="input-giro w-full max-w-full min-w-0 text-xs"
             />
 
             <div id="jornal-foto-preview-wrapper" class="mt-3 space-y-2 hidden" hidden>
@@ -125,14 +125,14 @@
                   id="jornal-foto-preview"
                   src=""
                   alt="Pré-visualização da foto selecionada"
-                  class="max-h-56 w-full object-contain rounded-xl bg-slate-50"
+                  class="max-h-56 w-full object-contain bg-slate-50"
                 />
               </div>
               <div class="flex justify-end">
                 <button
                   id="btn-jornal-remover-foto"
                   type="button"
-                  class="btn-giro btn-giro--outline btn-giro--sm"
+                  class="btn-giro btn-giro--outline btn-giro--sm w-full sm:w-auto justify-center"
                 >
                   Remover foto
                 </button>
@@ -140,17 +140,17 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"
-              class="btn-giro btn-giro--outline js-modal-jornal-close"
+              class="btn-giro btn-giro--outline w-full sm:w-auto justify-center js-modal-jornal-close"
             >
               Cancelar
             </button>
             <button
               id="btn-jornal-submit"
               type="submit"
-              class="btn-giro btn-giro--primary"
+              class="btn-giro btn-giro--primary w-full sm:w-auto justify-center"
             >
               Publicar no Jornal
             </button>
@@ -159,25 +159,25 @@
       </section>
 
       <!-- Painel 3: Convite Pós-Resolução -->
-      <section id="modal-jornal-view-prompt" class="space-y-4 hidden" hidden>
+      <section id="modal-jornal-view-prompt" class="min-w-0 space-y-4 hidden" hidden>
         <p class="m-0 text-sm font-medium text-giro-petrol leading-relaxed">
           Chamado resolvido! Deseja publicar no Jornal para avisar os colaboradores?
         </p>
 
-        <div id="modal-jornal-prompt-resumo"></div>
+        <div id="modal-jornal-prompt-resumo" class="min-w-0"></div>
 
-        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
           <button
             id="btn-modal-prompt-cancelar"
             type="button"
-            class="btn-giro btn-giro--outline"
+            class="btn-giro btn-giro--outline w-full sm:w-auto justify-center"
           >
             Agora não
           </button>
           <button
             id="btn-modal-prompt-criar"
             type="button"
-            class="btn-giro btn-giro--primary"
+            class="btn-giro btn-giro--primary w-full sm:w-auto justify-center"
           >
             Criar Jornal agora
           </button>
@@ -185,14 +185,14 @@
       </section>
 
       <!-- Painel 4: Urgência do Supervisor -->
-      <section id="modal-jornal-view-urgencia" class="space-y-4 hidden" hidden>
+      <section id="modal-jornal-view-urgencia" class="min-w-0 space-y-4 hidden" hidden>
         <p class="m-0 text-xs text-slate-600 leading-relaxed">
           Sinalize este chamado como prioridade imediata para que a gerência dê atenção urgente no Painel Executivo.
         </p>
 
-        <div id="modal-urgencia-resumo"></div>
+        <div id="modal-urgencia-resumo" class="min-w-0"></div>
 
-        <div>
+        <div class="min-w-0">
           <label for="urgencia-input-motivo" class="block text-xs font-semibold text-giro-petrol mb-1">
             Motivo da urgência (opcional)
           </label>
@@ -202,22 +202,22 @@
             rows="3"
             maxlength="300"
             placeholder="Descreva brevemente o impacto ou urgência para a gerência (opcional)"
-            class="input-giro resize-none"
+            class="input-giro w-full max-w-full min-w-0 resize-none"
           ></textarea>
         </div>
 
-        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
           <button
             id="btn-modal-urgencia-cancelar"
             type="button"
-            class="btn-giro btn-giro--outline"
+            class="btn-giro btn-giro--outline w-full sm:w-auto justify-center"
           >
             Cancelar
           </button>
           <button
             id="btn-modal-urgencia-confirmar"
             type="button"
-            class="btn-giro btn-giro--primary"
+            class="btn-giro btn-giro--primary w-full sm:w-auto justify-center"
           >
             Enviar Urgência à Gerência
           </button>

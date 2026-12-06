@@ -12,6 +12,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overflow-x: clip;
   background-color: var(--giro-bg);
   color: var(--giro-text);
   font-family: var(--font-sans);

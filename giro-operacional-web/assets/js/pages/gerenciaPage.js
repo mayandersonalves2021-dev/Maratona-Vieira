@@ -543,7 +543,8 @@ function bindStatusActions() {
   if (listEl.dataset) listEl.dataset.bound = 'true';
 
   listEl.addEventListener('click', (event) => {
-    const actionBtn = event.target?.closest('.js-btn-gerencia-status');
+    const targetEl = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const actionBtn = targetEl?.closest('.js-btn-gerencia-status');
     if (actionBtn) {
       handleStatusActionClick(actionBtn);
     }
@@ -569,7 +570,10 @@ function bindGerenciaJornalActions() {
   if (listEl.dataset) listEl.dataset.bound = 'true';
 
   listEl.addEventListener('click', (event) => {
-    const editBtn = event.target?.closest('.js-btn-editar-jornal');
+    const targetEl = event.target instanceof Element ? event.target : event.target?.parentElement;
+    if (!targetEl) return;
+
+    const editBtn = targetEl.closest('.js-btn-editar-jornal');
     if (editBtn) {
       event.stopPropagation();
       const jornalId = editBtn.dataset?.jornalId;
@@ -585,17 +589,19 @@ function bindGerenciaJornalActions() {
     }
 
     const readTrigger =
-      event.target?.closest('.js-btn-ler-jornal') ||
-      event.target?.closest('.card-jornal[data-jornal-id]');
+      targetEl.closest('.js-btn-ler-jornal') ||
+      targetEl.closest('.card-jornal[data-jornal-id]');
     if (!readTrigger) return;
 
     const jornalId = readTrigger.dataset?.jornalId;
     const jornal = obterJornalPorId(jornalId, { usuarioId: currentSessionState.usuarioId });
     if (!jornal) return;
 
-    openJornalLeituraModal(jornal, {
+    const opened = openJornalLeituraModal(jornal, {
       canEdit: podeGerenciarJornal(currentSessionState.perfil),
     });
+    if (opened === false) return;
+
     marcarJornalComoLido(jornal.id, currentSessionState.usuarioId);
     renderGerenciaJornais();
   });
