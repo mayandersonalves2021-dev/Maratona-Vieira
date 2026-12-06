@@ -16,12 +16,12 @@
       <section class="card-agrupado flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange">
+            <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange-text">
               Central do Colaborador
             </span>
-            <span class="text-slate-300">•</span>
+            <span class="text-slate-300" aria-hidden="true">•</span>
             <span id="colaborador-setor-atual" class="badge-setor">
-              Setor: <strong>Padaria</strong>
+              Setor: <strong>Carregando...</strong>
             </span>
           </div>
           <h1 class="mt-1.5 mb-1 font-display font-bold text-xl sm:text-2xl text-giro-petrol">
@@ -38,8 +38,8 @@
             <span class="block text-[11px] font-medium text-slate-500">Em aberto</span>
           </div>
           <div class="px-3.5 py-2 rounded-xl bg-giro-orange-soft border border-giro-orange/25 text-center">
-            <span id="resumo-escalonados" aria-live="polite" class="block font-mono font-bold text-lg text-giro-orange">0</span>
-            <span class="block text-[11px] font-medium text-giro-orange-hover">Escalonados</span>
+            <span id="resumo-escalonados" aria-live="polite" class="block font-mono font-bold text-lg text-giro-orange-text">0</span>
+            <span class="block text-[11px] font-medium text-giro-orange-text">Escalonados</span>
           </div>
         </div>
       </section>
@@ -53,6 +53,7 @@
           class="tab-modulo tab-modulo--active"
           data-modulo="LOGISTICA_INSUMOS"
           aria-selected="true"
+          tabindex="0"
           aria-controls="modulo-container"
         >
           <span>1. Logística &amp; Insumos</span>
@@ -64,6 +65,7 @@
           class="tab-modulo"
           data-modulo="SUPORTE_OPERACIONAL"
           aria-selected="false"
+          tabindex="-1"
           aria-controls="modulo-container"
         >
           <span>2. Suporte Operacional</span>
@@ -75,6 +77,7 @@
           class="tab-modulo"
           data-modulo="FEEDBACK_DEMANDA"
           aria-selected="false"
+          tabindex="-1"
           aria-controls="modulo-container"
         >
           <span>3. Feedbacks &amp; Demanda</span>
@@ -86,6 +89,7 @@
           class="tab-modulo"
           data-modulo="MELHORIAS_CONTINUAS"
           aria-selected="false"
+          tabindex="-1"
           aria-controls="modulo-container"
         >
           <span>4. Melhorias Contínuas</span>
