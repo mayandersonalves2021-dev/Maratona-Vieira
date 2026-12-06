@@ -4,6 +4,7 @@ import br.com.giro.operacional.domain.ChamadoAgrupado;
 import br.com.giro.operacional.domain.MelhoriaVoto;
 import br.com.giro.operacional.domain.UsuarioIntegrado;
 import br.com.giro.operacional.domain.enums.ModuloOperacional;
+import br.com.giro.operacional.domain.enums.StatusChamado;
 import br.com.giro.operacional.dto.response.ChamadoAgrupadoResponse;
 import br.com.giro.operacional.exception.RecursoNaoEncontradoException;
 import br.com.giro.operacional.exception.RegraNegocioException;
@@ -28,6 +29,9 @@ public class MelhoriaService {
         ChamadoAgrupado chamado = chamadoService.buscarPorId(chamadoId);
         if (chamado.getModulo() != ModuloOperacional.MELHORIAS_CONTINUAS) {
             throw new RegraNegocioException("Apenas chamados de Melhorias Contínuas podem receber apoio.");
+        }
+        if (chamado.getStatus() == StatusChamado.RESOLVIDO) {
+            throw new RegraNegocioException("Não é possível apoiar uma melhoria já resolvida.");
         }
         if (melhoriaVotoRepository.existsByChamadoIdAndUsuarioId(chamadoId, usuarioId)) {
             throw new RegraNegocioException("Colaborador já registrou apoio para esta melhoria.");

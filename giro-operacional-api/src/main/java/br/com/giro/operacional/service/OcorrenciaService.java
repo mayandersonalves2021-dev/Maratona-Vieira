@@ -2,6 +2,7 @@ package br.com.giro.operacional.service;
 
 import br.com.giro.operacional.domain.ChamadoAgrupado;
 import br.com.giro.operacional.domain.HistoricoStatus;
+import br.com.giro.operacional.domain.MelhoriaVoto;
 import br.com.giro.operacional.domain.OcorrenciaSetor;
 import br.com.giro.operacional.domain.Setor;
 import br.com.giro.operacional.domain.UsuarioIntegrado;
@@ -13,6 +14,7 @@ import br.com.giro.operacional.dto.response.ChamadoAgrupadoResponse;
 import br.com.giro.operacional.exception.RecursoNaoEncontradoException;
 import br.com.giro.operacional.repository.ChamadoAgrupadoRepository;
 import br.com.giro.operacional.repository.HistoricoStatusRepository;
+import br.com.giro.operacional.repository.MelhoriaVotoRepository;
 import br.com.giro.operacional.repository.OcorrenciaSetorRepository;
 import br.com.giro.operacional.repository.SetorRepository;
 import br.com.giro.operacional.repository.UsuarioIntegradoRepository;
@@ -33,6 +35,7 @@ public class OcorrenciaService {
     private final ChamadoAgrupadoRepository chamadoRepository;
     private final OcorrenciaSetorRepository ocorrenciaRepository;
     private final HistoricoStatusRepository historicoStatusRepository;
+    private final MelhoriaVotoRepository melhoriaVotoRepository;
     private final SetorRepository setorRepository;
     private final UsuarioIntegradoRepository usuarioRepository;
     private final ChamadoService chamadoService;
@@ -59,6 +62,10 @@ public class OcorrenciaService {
                 .orElseGet(() -> criarNovoChamado(request, itemNormalizado));
 
         ocorrenciaRepository.save(new OcorrenciaSetor(chamado, setor, usuario, request.observacao()));
+        if (request.modulo() == ModuloOperacional.MELHORIAS_CONTINUAS
+                && !melhoriaVotoRepository.existsByChamadoIdAndUsuarioId(chamado.getId(), usuarioId)) {
+            melhoriaVotoRepository.save(new MelhoriaVoto(chamado, usuario));
+        }
         aplicarEscalonamentoPorAbrangenciaOuReincidencia(chamado);
 
         return chamadoService.toResponse(chamado, usuarioId);

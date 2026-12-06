@@ -117,10 +117,11 @@ public class ImpactoFinanceiroService {
                 .toList();
 
         List<ChamadoAgrupadoResponse> criticos = todos.stream()
-                .filter(c -> c.getStatus() != StatusChamado.RESOLVIDO)
-                .sorted(Comparator.comparingInt(ChamadoAgrupado::getNivelAtual).reversed()
-                        .thenComparing(ChamadoAgrupado::getCriadoEm))
-                .limit(10)
+                .sorted(Comparator
+                        .comparing((ChamadoAgrupado c) -> c.getStatus() == StatusChamado.RESOLVIDO)
+                        .thenComparing(Comparator.comparingInt(ChamadoAgrupado::getNivelAtual).reversed())
+                        .thenComparing(ChamadoAgrupado::getCriadoEm, Comparator.reverseOrder()))
+                .limit(20)
                 .map(c -> chamadoService.toResponse(c, usuarioId))
                 .toList();
 
