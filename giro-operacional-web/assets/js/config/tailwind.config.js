@@ -21,7 +21,8 @@ const giroTailwindConfig = {
   },
 };
 
-if (typeof window !== 'undefined' && window.tailwind) {
+if (typeof window !== 'undefined') {
+  window.tailwind = window.tailwind || {};
   window.tailwind.config = giroTailwindConfig;
 }
 
