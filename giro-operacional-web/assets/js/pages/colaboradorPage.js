@@ -1,4 +1,12 @@
 import { renderListaChamadosAgrupados } from '../components/cardChamadoAgrupado.js';
+import { renderListaJornais } from '../components/cardJornal.js';
+import {
+  closeModalJornal,
+  initModalJornal,
+  openJornalFormModal,
+  openJornalLeituraModal,
+  openUrgenciaSupervisorModal,
+} from '../components/modalJornal.js';
 import { initToast, showToast } from '../components/toastFeedback.js';
 import {
   DEMO_SECTORS,
@@ -7,12 +15,28 @@ import {
   updateRemoteSessionContext,
 } from '../config/env.js';
 import { getApiMode } from '../services/apiClient.js';
+import {
+  comprimirImagemArquivo,
+  contarJornaisNaoLidos,
+  criarJornal,
+  editarJornal,
+  listarJornais,
+  marcarJornalComoLido,
+  obterJornalPorId,
+  podeGerenciarJornal,
+} from '../services/jornalService.js';
 import { apoiarMelhoria, usuarioJaApoiouLocal } from '../services/melhoriasService.js';
 import {
   buscarContextoUsuario,
   listarChamados,
   registrarOcorrencia,
 } from '../services/ocorrenciasService.js';
+import {
+  isChamadoUrgenciaSupervisor,
+  marcarUrgenciaSupervisor,
+  obterUrgenciaChamado,
+  podeEnviarUrgencia,
+} from '../services/urgenciaService.js';
 import {
   MODULOS,
   STATUS_CHAMADO,
@@ -23,6 +47,7 @@ import {
 import { loadPartial, loadPartials } from '../utils/loader.js';
 
 const TOAST_ESCALATION_DURATION_MS = 5500;
+export const JORNAL_MODULO_KEY = 'JORNAL_LOJA';
 
 const MODULE_CONFIG = {
   [MODULOS.LOGISTICA_INSUMOS]: {
@@ -57,12 +82,23 @@ const MODULE_CONFIG = {
     countPlural: 'ideias',
     emptyMessage: 'Nenhuma sugestão enviada pela equipe ainda.',
   },
+  [JORNAL_MODULO_KEY]: {
+    partialPath: 'partials/modulos/jornal.html',
+    listId: 'lista-jornais',
+    countId: 'jornal-count',
+    countSingular: 'publicação',
+    countPlural: 'publicações',
+    emptyMessage: 'Nenhuma publicação no Jornal da Loja no momento.',
+    emptyUnreadMessage: 'Você já leu todas as publicações do Jornal da Loja.',
+  },
 };
 
 let activeModulo = MODULOS.LOGISTICA_INSUMOS;
 let moduleRequestSeq = 0;
 let activeModuleAbortController = null;
 let currentSessionState = getActiveSession();
+let jornalFilter = 'todos';
+let lastLoadedChamados = [];
 
 function updateApiModeBadges() {
   const mode = getApiMode();
@@ -202,6 +238,151 @@ export function renderMelhoriaFooter(chamado) {
   `;
 }
 
+/**
+ * Monta o rodapé completo de um card de chamado, combinando ações de Melhorias Contínuas
+ * e o controle de urgência exclusivo do perfil `SUPERVISOR`.
+ * @param {object} chamado
+ * @param {string} modulo
+ * @returns {string}
+ */
+export function buildCardFooter(chamado, modulo) {
+  const parts = [];
+
+  if (modulo === MODULOS.MELHORIAS_CONTINUAS) {
+    parts.push(renderMelhoriaFooter(chamado));
+  }
+
+  if (
+    podeEnviarUrgencia(currentSessionState.perfil) &&
+    chamado?.status !== STATUS_CHAMADO.RESOLVIDO
+  ) {
+    if (isChamadoUrgenciaSupervisor(chamado.id)) {
+      parts.push(
+        `<div class="flex items-center justify-end">
+          <span class="badge-urgencia-supervisor">Urgência enviada à Gerência ✓</span>
+        </div>`,
+      );
+    } else {
+      parts.push(
+        `<div class="flex items-center justify-end">
+          <button
+            type="button"
+            class="btn-giro btn-giro--sm btn-giro--outline js-btn-enviar-urgencia"
+            data-chamado-id="${escapeHtml(chamado.id)}"
+          >
+            Enviar Urgência à Gerência
+          </button>
+        </div>`,
+      );
+    }
+  }
+
+  if (parts.length === 0) {
+    return '';
+  }
+
+  if (parts.length === 1) {
+    return parts[0];
+  }
+
+  return `<div class="space-y-2">${parts.join('')}</div>`;
+}
+
+/**
+ * Atualiza o badge numérico estilo WhatsApp da aba 5. Jornal da Loja para o usuário atual.
+ * @returns {number}
+ */
+export function updateJornalUnreadBadge() {
+  const badgeEl = document.getElementById('badge-jornal-nao-lidos');
+  if (!badgeEl) return 0;
+
+  const count = contarJornaisNaoLidos(currentSessionState.usuarioId);
+  if (count > 0) {
+    badgeEl.textContent = count > 99 ? '99+' : String(count);
+    badgeEl.setAttribute(
+      'aria-label',
+      `${count} ${count === 1 ? 'jornal não lido' : 'jornais não lidos'}`,
+    );
+    badgeEl.hidden = false;
+    badgeEl.classList?.remove('hidden');
+  } else {
+    badgeEl.textContent = '0';
+    badgeEl.setAttribute('aria-label', 'nenhum jornal não lido');
+    badgeEl.hidden = true;
+    badgeEl.classList?.add('hidden');
+  }
+
+  return count;
+}
+
+/**
+ * Retorna a lista de chamados disponíveis para vínculo de origem no Jornal,
+ * priorizando chamados resolvidos primeiro e preservando sinalizações de urgência.
+ * @returns {Array<object>}
+ */
+function getChamadosDisponiveisParaJornal() {
+  return [...lastLoadedChamados]
+    .sort((a, b) => {
+      const aResolved = a?.status === STATUS_CHAMADO.RESOLVIDO ? 0 : 1;
+      const bResolved = b?.status === STATUS_CHAMADO.RESOLVIDO ? 0 : 1;
+      return aResolved - bResolved;
+    })
+    .map((item) => {
+      const urgencia = obterUrgenciaChamado(item?.id);
+      if (!urgencia) return item;
+      return {
+        ...item,
+        urgenciaSupervisor: true,
+        motivoUrgencia: item.motivoUrgencia || urgencia.motivo || '',
+      };
+    });
+}
+
+/**
+ * Renderiza o módulo 5 (Jornal da Loja) respeitando permissões, filtro ativo e leituras por usuário.
+ */
+export function renderJornalModule() {
+  const config = MODULE_CONFIG[JORNAL_MODULO_KEY];
+  if (!config) return;
+
+  const canManage = podeGerenciarJornal(currentSessionState.perfil);
+  const btnNovo = document.getElementById('btn-novo-jornal');
+  if (btnNovo) {
+    btnNovo.hidden = !canManage;
+    btnNovo.classList?.toggle('hidden', !canManage);
+  }
+
+  const isTodos = jornalFilter !== 'nao-lidos';
+  const filtroTodosBtn = document.getElementById('btn-jornal-filtro-todos');
+  const filtroNaoLidosBtn = document.getElementById('btn-jornal-filtro-nao-lidos');
+
+  if (filtroTodosBtn) {
+    filtroTodosBtn.classList?.toggle('jornal-filter-btn--active', isTodos);
+    filtroTodosBtn.setAttribute('aria-pressed', isTodos ? 'true' : 'false');
+  }
+  if (filtroNaoLidosBtn) {
+    filtroNaoLidosBtn.classList?.toggle('jornal-filter-btn--active', !isTodos);
+    filtroNaoLidosBtn.setAttribute('aria-pressed', !isTodos ? 'true' : 'false');
+  }
+
+  const jornais = listarJornais({ usuarioId: currentSessionState.usuarioId });
+  const filtered = isTodos ? jornais : jornais.filter((item) => !item.lido);
+
+  const countEl = document.getElementById(config.countId);
+  if (countEl) {
+    const unit = filtered.length === 1 ? config.countSingular : config.countPlural;
+    countEl.textContent = `${filtered.length} ${unit}`;
+  }
+
+  const listEl = document.getElementById(config.listId);
+  renderListaJornais(listEl, filtered, {
+    canEdit: canManage,
+    emptyMessage: isTodos ? config.emptyMessage : config.emptyUnreadMessage,
+  });
+
+  updateJornalUnreadBadge();
+}
+
 async function refreshCurrentModuleList(expectedSeq, sharedController) {
   const targetModulo = activeModulo;
   const config = MODULE_CONFIG[targetModulo];
@@ -221,15 +402,41 @@ async function refreshCurrentModuleList(expectedSeq, sharedController) {
   }
 
   try {
+    if (targetModulo === JORNAL_MODULO_KEY) {
+      if (lastLoadedChamados.length === 0) {
+        try {
+          const allChamados = await listarChamados({}, { signal: controller?.signal });
+          if (seq !== moduleRequestSeq || targetModulo !== activeModulo || controller?.signal?.aborted) {
+            return;
+          }
+          lastLoadedChamados = Array.isArray(allChamados) ? allChamados : [];
+          updateGlobalSummary(lastLoadedChamados);
+          updateApiModeBadges();
+        } catch (error) {
+          if (error?.name === 'AbortError' || controller?.signal?.aborted) {
+            return;
+          }
+        }
+      }
+
+      if (seq !== moduleRequestSeq || targetModulo !== activeModulo || controller?.signal?.aborted) {
+        return;
+      }
+
+      renderJornalModule();
+      return;
+    }
+
     const allChamados = await listarChamados({}, { signal: controller?.signal });
     if (seq !== moduleRequestSeq || targetModulo !== activeModulo || controller?.signal?.aborted) {
       return;
     }
 
-    updateGlobalSummary(allChamados);
+    lastLoadedChamados = Array.isArray(allChamados) ? allChamados : [];
+    updateGlobalSummary(lastLoadedChamados);
     updateApiModeBadges();
 
-    const filtered = allChamados.filter((item) => item.modulo === targetModulo);
+    const filtered = lastLoadedChamados.filter((item) => item.modulo === targetModulo);
     const listEl = document.getElementById(config.listId);
     const countEl = document.getElementById(config.countId);
 
@@ -240,7 +447,7 @@ async function refreshCurrentModuleList(expectedSeq, sharedController) {
 
     renderListaChamadosAgrupados(listEl, filtered, {
       emptyMessage: config.emptyMessage,
-      renderFooter: targetModulo === MODULOS.MELHORIAS_CONTINUAS ? renderMelhoriaFooter : undefined,
+      renderFooter: (chamado) => buildCardFooter(chamado, targetModulo),
     });
   } catch (error) {
     if (error?.name === 'AbortError' || controller?.signal?.aborted) {
@@ -460,6 +667,178 @@ async function handleApoiarClick(button) {
   await safeRefreshAfterMutation();
 }
 
+function handleEnviarUrgenciaClick(button) {
+  if (!podeEnviarUrgencia(currentSessionState.perfil)) {
+    return;
+  }
+
+  const chamadoId = button.dataset.chamadoId;
+  if (!chamadoId) return;
+
+  const chamado = lastLoadedChamados.find((item) => String(item?.id) === String(chamadoId));
+  if (!chamado) {
+    showToast({
+      title: 'Chamado não encontrado',
+      message: 'Atualize a lista e tente novamente.',
+      type: 'error',
+    });
+    return;
+  }
+
+  openUrgenciaSupervisorModal(chamado);
+}
+
+async function handleConfirmUrgencia({ chamado, chamadoId, motivo } = {}) {
+  const targetChamado =
+    chamado ||
+    lastLoadedChamados.find((item) => String(item?.id) === String(chamadoId ?? '')) ||
+    null;
+
+  if (!targetChamado) {
+    showToast({
+      title: 'Chamado não encontrado',
+      message: 'Não foi possível localizar o chamado para sinalizar urgência.',
+      type: 'error',
+    });
+    return;
+  }
+
+  try {
+    await marcarUrgenciaSupervisor(targetChamado, { motivo });
+    closeModalJornal();
+    showToast({
+      title: 'Urgência enviada à Gerência',
+      message: `"${targetChamado.titulo}" foi sinalizado como prioritário para a Gerência.`,
+      type: 'success',
+    });
+    await safeRefreshAfterMutation();
+  } catch (error) {
+    showToast({
+      title: 'Não foi possível enviar urgência',
+      message: error?.message || 'Tente novamente em instantes.',
+      type: 'error',
+    });
+  }
+}
+
+function handleNovoJornalClick() {
+  if (!podeGerenciarJornal(currentSessionState.perfil)) {
+    return;
+  }
+
+  openJornalFormModal({
+    mode: 'create',
+    chamadosDisponiveis: getChamadosDisponiveisParaJornal(),
+  });
+}
+
+function handleEditarJornalClick(jornalId) {
+  if (!podeGerenciarJornal(currentSessionState.perfil) || !jornalId) {
+    return;
+  }
+
+  const jornal = obterJornalPorId(jornalId, { usuarioId: currentSessionState.usuarioId });
+  if (!jornal) {
+    showToast({
+      title: 'Publicação não encontrada',
+      message: 'Não foi possível localizar esta publicação do Jornal.',
+      type: 'error',
+    });
+    return;
+  }
+
+  openJornalFormModal({
+    mode: 'edit',
+    jornal,
+    chamadosDisponiveis: getChamadosDisponiveisParaJornal(),
+  });
+}
+
+function handleAbrirLeituraJornal(jornalId) {
+  if (!jornalId) return;
+
+  const jornal = obterJornalPorId(jornalId, { usuarioId: currentSessionState.usuarioId });
+  if (!jornal) return;
+
+  const canEdit = podeGerenciarJornal(currentSessionState.perfil);
+  openJornalLeituraModal(jornal, { canEdit });
+  marcarJornalComoLido(jornal.id, currentSessionState.usuarioId);
+
+  if (activeModulo === JORNAL_MODULO_KEY) {
+    renderJornalModule();
+  } else {
+    updateJornalUnreadBadge();
+  }
+}
+
+function handleJornalRequestEdit(jornal) {
+  if (!podeGerenciarJornal(currentSessionState.perfil) || !jornal) {
+    return;
+  }
+
+  const freshJornal =
+    obterJornalPorId(jornal.id, { usuarioId: currentSessionState.usuarioId }) || jornal;
+
+  openJornalFormModal({
+    mode: 'edit',
+    jornal: freshJornal,
+    chamadosDisponiveis: getChamadosDisponiveisParaJornal(),
+  });
+}
+
+async function handleJornalSave(payload) {
+  if (!podeGerenciarJornal(currentSessionState.perfil)) {
+    showToast({
+      title: 'Acesso restrito',
+      message: 'Apenas supervisão e gerência podem publicar ou editar no Jornal.',
+      type: 'error',
+    });
+    return;
+  }
+
+  try {
+    if (payload?.mode === 'edit' && payload?.id) {
+      const updated = editarJornal(payload.id, {
+        titulo: payload.titulo,
+        descricao: payload.descricao,
+        fotoDataUrl: payload.fotoDataUrl || '',
+        origem: payload.origem ?? null,
+      });
+      closeModalJornal();
+      showToast({
+        title: 'Publicação atualizada',
+        message: `"${updated.titulo}" foi atualizada no Jornal da Loja.`,
+        type: 'success',
+      });
+    } else {
+      const created = criarJornal({
+        titulo: payload?.titulo,
+        descricao: payload?.descricao,
+        fotoDataUrl: payload?.fotoDataUrl || '',
+        origem: payload?.origem ?? null,
+      });
+      closeModalJornal();
+      showToast({
+        title: 'Jornal publicado!',
+        message: `"${created.titulo}" já está visível para toda a loja.`,
+        type: 'success',
+      });
+    }
+
+    if (activeModulo === JORNAL_MODULO_KEY) {
+      renderJornalModule();
+    } else {
+      updateJornalUnreadBadge();
+    }
+  } catch (error) {
+    showToast({
+      title: 'Não foi possível salvar no Jornal',
+      message: error?.message || 'Verifique os dados informados e tente novamente.',
+      type: 'error',
+    });
+  }
+}
+
 function bindSectorSelector() {
   const setorSelect = document.getElementById('select-setor-ativo');
   if (!setorSelect || setorSelect.dataset?.bound === 'true') return;
@@ -468,6 +847,7 @@ function bindSectorSelector() {
   setorSelect.addEventListener('change', async () => {
     const updatedSession = setActiveSector(setorSelect.value);
     applySessionToDom(updatedSession);
+    updateJornalUnreadBadge();
     showToast({
       title: 'Setor alterado',
       message: `Agora você está reportando como ${updatedSession.usuarioNome} (${updatedSession.setorNome}).`,
@@ -539,6 +919,48 @@ function bindModuleContainerEvents() {
     const apoiarBtn = event.target.closest('.js-btn-apoiar');
     if (apoiarBtn) {
       handleApoiarClick(apoiarBtn);
+      return;
+    }
+
+    const urgenciaBtn = event.target.closest('.js-btn-enviar-urgencia');
+    if (urgenciaBtn) {
+      handleEnviarUrgenciaClick(urgenciaBtn);
+      return;
+    }
+
+    const novoJornalBtn = event.target.closest('#btn-novo-jornal');
+    if (novoJornalBtn) {
+      handleNovoJornalClick();
+      return;
+    }
+
+    const jornalFilterBtn = event.target.closest('[data-jornal-filter]');
+    if (jornalFilterBtn) {
+      const nextFilter =
+        jornalFilterBtn.dataset.jornalFilter === 'nao-lidos' ? 'nao-lidos' : 'todos';
+      if (jornalFilter !== nextFilter) {
+        jornalFilter = nextFilter;
+        renderJornalModule();
+      }
+      return;
+    }
+
+    const editarJornalBtn = event.target.closest('.js-btn-editar-jornal');
+    if (editarJornalBtn) {
+      event.stopPropagation();
+      handleEditarJornalClick(editarJornalBtn.dataset.jornalId);
+      return;
+    }
+
+    const lerJornalBtn = event.target.closest('.js-btn-ler-jornal');
+    if (lerJornalBtn) {
+      handleAbrirLeituraJornal(lerJornalBtn.dataset.jornalId);
+      return;
+    }
+
+    const cardJornal = event.target.closest('.card-jornal[data-jornal-id]');
+    if (cardJornal && !event.target.closest('button, a')) {
+      handleAbrirLeituraJornal(cardJornal.dataset.jornalId);
     }
   });
 
@@ -597,12 +1019,20 @@ export async function initColaboradorPage() {
   try {
     await loadPartials([
       { target: '#header-container', path: 'partials/header.html' },
+      { target: '#modal-jornal-container', path: 'partials/modalJornal.html' },
       { target: '#toast-container', path: 'partials/toast.html' },
     ]);
 
     initToast();
+    initModalJornal({
+      onSave: handleJornalSave,
+      onRequestEdit: handleJornalRequestEdit,
+      onConfirmUrgencia: handleConfirmUrgencia,
+      compressImage: comprimirImagemArquivo,
+    });
     syncSectorSelectOptions();
     await syncUserContext();
+    updateJornalUnreadBadge();
     bindEvents();
     await switchModule(activeModulo);
   } catch (error) {
