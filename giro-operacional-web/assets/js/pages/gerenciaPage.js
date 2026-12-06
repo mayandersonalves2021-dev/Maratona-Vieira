@@ -15,10 +15,7 @@ import { loadPartials } from '../utils/loader.js';
 
 const EXECUTIVE_PERFIS = new Set(['GERENTE', 'DIRETOR']);
 
-const VALID_MODULO_FILTERS = new Set([
-  MODULOS.LOGISTICA_INSUMOS,
-  MODULOS.SUPORTE_OPERACIONAL,
-]);
+const VALID_MODULO_FILTERS = new Set(Object.values(MODULOS));
 
 const VALID_STATUS_FILTERS = new Set([
   STATUS_CHAMADO.REPORTADO,
