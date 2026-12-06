@@ -35,9 +35,9 @@ public interface ChamadoAgrupadoRepository extends JpaRepository<ChamadoAgrupado
                     SELECT 1 FROM OcorrenciaSetor o
                     WHERE o.chamado = c AND o.setor.id = :setorId
               ))
-              AND (:setorNome IS NULL OR EXISTS (
+              AND (CAST(:setorNome AS string) IS NULL OR EXISTS (
                     SELECT 1 FROM OcorrenciaSetor o
-                    WHERE o.chamado = c AND LOWER(o.setor.nome) = LOWER(:setorNome)
+                    WHERE o.chamado = c AND LOWER(o.setor.nome) = CAST(:setorNome AS string)
               ))
             ORDER BY c.nivelAtual DESC, c.criadoEm DESC
             """)
