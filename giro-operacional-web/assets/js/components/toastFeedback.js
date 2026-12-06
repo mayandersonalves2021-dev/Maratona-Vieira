@@ -32,6 +32,8 @@ export function hideToast() {
   }
 
   toastEl.classList.add('giro-toast--hidden');
+  toastEl.setAttribute('aria-hidden', 'true');
+  document.getElementById('giro-toast-close')?.setAttribute('tabindex', '-1');
 }
 
 /**
@@ -61,6 +63,8 @@ export function showToast(input, fallbackType = 'info') {
   const duration = Number.isFinite(options.duration) ? options.duration : 4200;
 
   toastEl.classList.remove('giro-toast--hidden', 'giro-toast--success', 'giro-toast--error');
+  toastEl.setAttribute('aria-hidden', 'false');
+  document.getElementById('giro-toast-close')?.setAttribute('tabindex', '0');
   if (cfg.className) {
     toastEl.classList.add(cfg.className);
   }
@@ -71,6 +75,7 @@ export function showToast(input, fallbackType = 'info') {
 
   if (hideTimerId !== null) {
     clearTimeout(hideTimerId);
+    hideTimerId = null;
   }
 
   if (duration > 0) {
