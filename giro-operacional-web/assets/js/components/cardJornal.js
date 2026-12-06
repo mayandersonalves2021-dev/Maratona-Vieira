@@ -3,6 +3,8 @@ import { escapeHtml, getModuloLabel } from '../utils/formatters.js';
 export const DEFAULT_JORNAL_TITULO = 'Sugestão atendida pela gestão';
 
 const SAFE_DATA_IMAGE_PATTERN = /^data:image\/(png|jpe?g|webp|gif|avif|bmp);base64,[A-Za-z0-9+/=\s]+$/i;
+const SAFE_DATA_SVG_PATTERN = /^data:image\/svg\+xml;charset=utf-8,[A-Za-z0-9%_.!~*'()-]+$/i;
+const UNSAFE_SVG_CONTENT_PATTERN = /<script|<foreignobject|javascript:|vbscript:|\bon[a-z]+\s*=/i;
 const SAFE_BLOB_URL_PATTERN = /^blob:(https?:\/\/[^\s"'<>]+|null\/[^\s"'<>]+)$/i;
 
 /**
@@ -16,7 +18,7 @@ function pad2(value) {
 
 /**
  * Valida e sanitiza URLs/Data URLs de foto antes de inserir no atributo `src`.
- * Bloqueia protocolos inseguros como `javascript:`, `vbscript:` e `data:image/svg+xml`.
+ * Bloqueia protocolos inseguros (`javascript:`, `vbscript:`, `data:text/html`) e SVGs com script/event handlers.
  * @param {unknown} rawUrl
  * @returns {string}
  */
@@ -32,6 +34,18 @@ export function sanitizeJornalFotoUrl(rawUrl) {
 
   if (SAFE_DATA_IMAGE_PATTERN.test(trimmed)) {
     return trimmed.replace(/\s+/g, '');
+  }
+
+  if (SAFE_DATA_SVG_PATTERN.test(trimmed)) {
+    try {
+      const decoded = decodeURIComponent(trimmed.slice(trimmed.indexOf(',') + 1));
+      if (!UNSAFE_SVG_CONTENT_PATTERN.test(decoded) && decoded.trim().startsWith('<svg')) {
+        return trimmed;
+      }
+    } catch {
+      return '';
+    }
+    return '';
   }
 
   if (SAFE_BLOB_URL_PATTERN.test(trimmed)) {
