@@ -218,10 +218,11 @@ function readFileAsDataUrl(file) {
  * @param {'leitura'|'form'|'prompt'|'urgencia'} viewName
  * @param {string} headingText
  * @param {string} [focusTargetId]
+ * @returns {boolean}
  */
 function openModalView(viewName, headingText, focusTargetId = 'btn-modal-jornal-close') {
   const modalEl = document.getElementById('giro-modal-jornal');
-  if (!modalEl) return;
+  if (!modalEl) return false;
 
   if (!isModalOpen(modalEl) && typeof document !== 'undefined') {
     previouslyFocusedElement = document.activeElement || null;
@@ -246,6 +247,8 @@ function openModalView(viewName, headingText, focusTargetId = 'btn-modal-jornal-
   if (focusTarget && typeof focusTarget.focus === 'function') {
     focusTarget.focus();
   }
+
+  return true;
 }
 
 /**
@@ -516,7 +519,7 @@ export function openJornalLeituraModal(jornal = {}, { canEdit = false } = {}) {
               <img
                 src="${escapeHtml(safeFotoUrl)}"
                 alt="Foto ampliada da melhoria: ${escapeHtml(titulo)}"
-                class="max-h-[26rem] w-full object-contain rounded-xl bg-slate-50 border border-slate-200"
+                class="max-h-[55vh] sm:max-h-[26rem] w-full object-contain bg-slate-50"
               />
             </div>
           `
@@ -525,10 +528,10 @@ export function openJornalLeituraModal(jornal = {}, { canEdit = false } = {}) {
 
       <!-- 5. Rodapé com autor e marcação de edição -->
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
-        <span>Publicado por ${metaParts.join(' • ')}</span>
+        <span class="min-w-0 break-words">Publicado por ${metaParts.join(' • ')}</span>
         ${
           isEditado
-            ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[11px]">${
+            ? `<span class="shrink-0 px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[11px]">${
                 dataEdicao ? `Editado em ${escapeHtml(dataEdicao)}` : 'Editado'
               }</span>`
             : ''
@@ -538,7 +541,7 @@ export function openJornalLeituraModal(jornal = {}, { canEdit = false } = {}) {
   }
 
   setVisible(editBtn, Boolean(canEdit));
-  openModalView('leitura', 'Publicação do Jornal', 'btn-modal-jornal-close');
+  return openModalView('leitura', 'Publicação do Jornal', 'btn-modal-jornal-close');
 }
 
 /**

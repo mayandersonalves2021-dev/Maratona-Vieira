@@ -183,8 +183,8 @@ export function buildOrigemJornalHtml(origem, { detailed = false } = {}) {
       : '';
 
   return `
-    <div class="jornal-origem-box">
-      <p class="m-0 text-xs text-giro-petrol leading-snug break-words">
+    <div class="jornal-origem-box min-w-0">
+      <p class="m-0 text-xs text-giro-petrol leading-snug break-words [overflow-wrap:anywhere]">
         <span class="font-semibold">Derivado de:</span>
         <span class="font-mono font-semibold">${chamadoIdPart}</span><span>${escapeHtml(moduloLabel)}</span>
         <span aria-hidden="true">—</span>
@@ -236,13 +236,13 @@ export function buildCardJornalHtml(jornal = {}, { canEdit = false } = {}) {
 
   return `
     <article
-      class="${cardClasses} flex flex-col justify-between gap-3"
+      class="${cardClasses} min-w-0 max-w-full overflow-hidden flex flex-col justify-between gap-3"
       data-jornal-id="${idEscaped}"
       data-lido="${isLido ? 'true' : 'false'}"
     >
-      <div class="space-y-3">
+      <div class="min-w-0 space-y-3">
         <!-- 1. Título (topo) + Badge Novo -->
-        <div class="flex items-start justify-between gap-2">
+        <div class="flex items-start justify-between gap-2 min-w-0">
           <h3 class="m-0 font-display font-bold text-base text-giro-petrol leading-snug break-words jornal-titulo-clamp flex-1 min-w-0">
             ${escapeHtml(titulo)}
           </h3>
@@ -267,7 +267,7 @@ export function buildCardJornalHtml(jornal = {}, { canEdit = false } = {}) {
         ${
           safeFotoUrl
             ? `
-              <div class="jornal-foto-frame h-48 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              <div class="jornal-foto-frame aspect-[16/9] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                 <img
                   class="w-full h-full object-cover"
                   loading="lazy"
@@ -281,20 +281,20 @@ export function buildCardJornalHtml(jornal = {}, { canEdit = false } = {}) {
       </div>
 
       <!-- 5. Rodapé discreto -->
-      <footer class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs text-slate-500">
+      <footer class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pt-2.5 border-t border-slate-100 text-xs text-slate-500 min-w-0">
         <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span class="truncate">${autorMetaParts.join(' • ')}</span>
+          <span class="min-w-0 break-words">${autorMetaParts.join(' • ')}</span>
           ${
             isEditado
-              ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[11px]">Editado</span>'
+              ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[11px]">Editado</span>'
               : ''
           }
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
           <button
             type="button"
-            class="js-btn-ler-jornal text-xs font-semibold text-giro-petrol hover:underline bg-transparent border-0 p-0 cursor-pointer"
+            class="js-btn-ler-jornal text-xs font-semibold text-giro-petrol hover:underline bg-transparent border-0 py-1 px-0.5 whitespace-nowrap cursor-pointer"
             data-jornal-id="${idEscaped}"
           >
             Ler completo
@@ -304,7 +304,7 @@ export function buildCardJornalHtml(jornal = {}, { canEdit = false } = {}) {
               ? `
                 <button
                   type="button"
-                  class="btn-giro btn-giro--outline btn-giro--sm js-btn-editar-jornal"
+                  class="btn-giro btn-giro--outline btn-giro--sm whitespace-nowrap js-btn-editar-jornal"
                   data-jornal-id="${idEscaped}"
                 >
                   Editar

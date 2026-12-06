@@ -14,7 +14,7 @@
     <main id="gerencia-main" class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
       <!-- Cabeçalho executivo da visão gerencial -->
       <section class="card-agrupado flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
+        <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange-text">
               Painel Gerencial • Perda vs. Ganho
@@ -33,7 +33,7 @@
         <button
           id="btn-gerencia-novo-jornal"
           type="button"
-          class="btn-giro btn-giro--primary btn-giro--sm whitespace-nowrap self-start md:self-center"
+          class="btn-giro btn-giro--primary btn-giro--sm whitespace-nowrap w-full sm:w-auto justify-center md:self-center shrink-0"
         >
           + Publicar no Jornal
         </button>
@@ -191,9 +191,9 @@
         </section>
 
         <!-- Jornal da Loja — Comunicados à Equipe -->
-        <section id="gerencia-jornal-section" aria-label="Jornal da Loja" class="space-y-4 pt-2 border-t border-slate-200">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
+        <section id="gerencia-jornal-section" aria-label="Jornal da Loja" class="min-w-0 space-y-4 pt-2 border-t border-slate-200">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="min-w-0">
               <h2 class="m-0 font-display font-bold text-lg text-giro-petrol">
                 Jornal da Loja — Comunicados à Equipe
               </h2>
@@ -204,13 +204,13 @@
             <span
               id="gerencia-jornal-count"
               aria-live="polite"
-              class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700"
+              class="self-start sm:self-center shrink-0 font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700"
             >
               0 publicações
             </span>
           </div>
 
-          <div id="gerencia-lista-jornais" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          <div id="gerencia-lista-jornais" class="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0"></div>
         </section>
       </div>
     </main>
