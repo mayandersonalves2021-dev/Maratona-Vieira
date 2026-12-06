@@ -11,7 +11,11 @@ const MOCK_RECEITA_PROTEGIDA_KEY = 'giro_mock_receita_protegida';
 const RECEITA_PROTEGIDA_INICIAL = 42600.0;
 const HORAS_JANELA_DIA_BASE = 2.86;
 const LIDERANCA_PERFIS = new Set(['SUPERVISOR', 'GERENTE', 'DIRETOR']);
-const VALID_STATUS_SET = new Set(Object.values(STATUS_CHAMADO));
+const TRANSICAO_PERMITIDA_SET = new Set([STATUS_CHAMADO.EM_ACAO, STATUS_CHAMADO.RESOLVIDO]);
+const MODULOS_COM_PERDA_PDV = new Set([
+  MODULOS.LOGISTICA_INSUMOS,
+  MODULOS.SUPORTE_OPERACIONAL,
+]);
 
 /**
  * Espelho das métricas do PDV definidas em V3__seed_dados_iniciais_mvp.sql.
@@ -28,17 +32,28 @@ export const METRICAS_PDV_SEED = new Map([
 
 const DEFAULT_METRICA_SETOR = { vendaMediaHora: 1850.0, fatorImpacto: 0.3, custoInsumoRef: 100.0 };
 
-function roundCurrency(value) {
+export function roundCurrency(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
 }
 
 function normalizeId(chamadoId) {
-  if (chamadoId === null || chamadoId === undefined) return '';
+  if (chamadoId === null || chamadoId === undefined || typeof chamadoId === 'boolean') {
+    return '';
+  }
   return String(chamadoId).trim();
 }
 
-function computeHorasEmAberto(criadoEm) {
-  const parsed = Date.parse(criadoEm || '');
+function extractSetores(chamado) {
+  if (Array.isArray(chamado?.contagemPorSetor)) return chamado.contagemPorSetor;
+  if (Array.isArray(chamado?.setores)) return chamado.setores;
+  return [];
+}
+
+function computeHorasEmAberto(chamado) {
+  if (chamado?.status === STATUS_CHAMADO.RESOLVIDO && Number.isFinite(Number(chamado?.horasCongeladas))) {
+    return Number(chamado.horasCongeladas);
+  }
+  const parsed = Date.parse(chamado?.criadoEm || '');
   if (!Number.isFinite(parsed)) {
     return HORAS_JANELA_DIA_BASE;
   }
@@ -47,59 +62,65 @@ function computeHorasEmAberto(criadoEm) {
 }
 
 /**
- * Lê a receita protegida acumulada no mês (modo fallback).
+ * Lê e auto-repara a receita protegida acumulada no mês (modo fallback).
  * @returns {number}
  */
 export function readReceitaProtegidaMes() {
   const raw = storage.getItem(MOCK_RECEITA_PROTEGIDA_KEY);
   if (raw === null || raw === '') {
-    storage.setItem(MOCK_RECEITA_PROTEGIDA_KEY, String(RECEITA_PROTEGIDA_INICIAL));
     return RECEITA_PROTEGIDA_INICIAL;
   }
   const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : RECEITA_PROTEGIDA_INICIAL;
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    storage.setItem(MOCK_RECEITA_PROTEGIDA_KEY, String(RECEITA_PROTEGIDA_INICIAL));
+    return RECEITA_PROTEGIDA_INICIAL;
+  }
+  return parsed;
 }
 
-function addReceitaProtegida(valor) {
+function addReceitaProtegida(valorLiquido) {
   const atual = readReceitaProtegidaMes();
-  const proximo = roundCurrency(atual + (Number(valor) || 0));
+  const proximo = roundCurrency(atual + Math.max(0, Number(valorLiquido) || 0));
   storage.setItem(MOCK_RECEITA_PROTEGIDA_KEY, String(proximo));
   return proximo;
 }
 
 /**
- * Calcula Perda Estimada vs. Custo do Insumo e ROI com base em metricas_pdv_setor.
+ * Calcula Perda Estimada vs. Custo do Insumo e ROI de forma simétrica entre setores.
  * @param {object} chamado
  * @returns {{ perdaEstimadaReais: number, custoReposicaoRef: number, receitaProtegidaReais: number, roi: number, roiMultiplicador: number }}
  */
 export function calcularImpactoLocal(chamado) {
-  const setores = Array.isArray(chamado?.contagemPorSetor)
-    ? chamado.contagemPorSetor
-    : Array.isArray(chamado?.setores)
-      ? chamado.setores
-      : [];
-
-  const horas = computeHorasEmAberto(chamado?.criadoEm);
-  const setorPrincipal = setores[0]?.setor || 'Padaria';
-  const metricaPrincipal = METRICAS_PDV_SEED.get(setorPrincipal) || DEFAULT_METRICA_SETOR;
-
-  let perdaTotal = 0;
-  if (setores.length <= 1) {
-    perdaTotal = metricaPrincipal.vendaMediaHora * horas * metricaPrincipal.fatorImpacto;
-  } else {
-    perdaTotal = setores.reduce((acc, entry) => {
-      const m = METRICAS_PDV_SEED.get(entry?.setor) || DEFAULT_METRICA_SETOR;
-      return acc + m.vendaMediaHora * horas * m.fatorImpacto;
-    }, 0);
+  if (!MODULOS_COM_PERDA_PDV.has(chamado?.modulo)) {
+    return {
+      perdaEstimadaReais: 0,
+      custoReposicaoRef: 0,
+      receitaProtegidaReais: 0,
+      roi: 0,
+      roiMultiplicador: 0,
+    };
   }
 
-  // Suporte operacional tem impacto direto em fluxo de caixa; melhorias não computam perda de ruptura
-  if (chamado?.modulo === MODULOS.MELHORIAS_CONTINUAS) {
-    perdaTotal = 0;
+  const setores = extractSetores(chamado);
+  const setoresUnicos = Array.from(
+    new Set(setores.map((entry) => entry?.setor).filter(Boolean)),
+  );
+  if (setoresUnicos.length === 0) {
+    setoresUnicos.push('Padaria');
+  }
+
+  const horas = computeHorasEmAberto(chamado);
+
+  let perdaTotal = 0;
+  let custoTotal = 0;
+  for (const setorNome of setoresUnicos) {
+    const metrica = METRICAS_PDV_SEED.get(setorNome) || DEFAULT_METRICA_SETOR;
+    perdaTotal += metrica.vendaMediaHora * horas * metrica.fatorImpacto;
+    custoTotal += metrica.custoInsumoRef;
   }
 
   const perdaEstimadaReais = roundCurrency(perdaTotal);
-  const custoReposicaoRef = roundCurrency(metricaPrincipal.custoInsumoRef);
+  const custoReposicaoRef = roundCurrency(custoTotal);
   const roiMultiplicador =
     custoReposicaoRef > 0 ? Math.round((perdaEstimadaReais / custoReposicaoRef) * 10) / 10 : 0;
   const receitaProtegidaReais = roundCurrency(Math.max(0, perdaEstimadaReais - custoReposicaoRef));
@@ -124,8 +145,8 @@ export async function atualizarStatusChamado(chamadoId, { novoStatus, observacao
   if (!cleanId) {
     throw new Error('Identificador do chamado é obrigatório.');
   }
-  if (!VALID_STATUS_SET.has(novoStatus)) {
-    throw new Error(`Status inválido: ${novoStatus}`);
+  if (!TRANSICAO_PERMITIDA_SET.has(novoStatus)) {
+    throw new Error(`Transição de status inválida: ${novoStatus}`);
   }
 
   const body = {
@@ -147,29 +168,27 @@ export async function atualizarStatusChamado(chamadoId, { novoStatus, observacao
       if (!chamado) {
         throw new Error('Chamado não encontrado.');
       }
+      if (chamado.status === STATUS_CHAMADO.RESOLVIDO) {
+        throw new Error('Este chamado já foi resolvido e não pode ser reaberto.');
+      }
 
-      const statusAnterior = chamado.status;
       chamado.status = novoStatus;
 
       if (body.observacaoResolucao) {
-        chamado.observacoes = chamado.observacoes || [];
+        chamado.observacoes = Array.isArray(chamado.observacoes) ? chamado.observacoes : [];
         chamado.observacoes.push(`${session.usuarioNome}: ${body.observacaoResolucao}`);
       }
 
       if (novoStatus === STATUS_CHAMADO.RESOLVIDO) {
+        chamado.horasCongeladas = computeHorasEmAberto(chamado);
+        const impacto = calcularImpactoLocal(chamado);
         chamado.slaRestanteMinutos = 0;
-        chamado.escalonado = isChamadoEscalonado(chamado, { ignoreResolved: false });
-        if (statusAnterior !== STATUS_CHAMADO.RESOLVIDO) {
-          const impacto = calcularImpactoLocal(chamado);
-          addReceitaProtegida(impacto.perdaEstimadaReais);
-        }
+        chamado.escalonado = isChamadoEscalonado(chamado);
+        addReceitaProtegida(impacto.receitaProtegidaReais);
       }
 
       writeMockChamados(chamados);
-      return {
-        ...chamado,
-        receitaProtegidaMesReais: readReceitaProtegidaMes(),
-      };
+      return chamado;
     },
   });
 }

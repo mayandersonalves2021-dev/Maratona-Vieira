@@ -5,17 +5,21 @@ import {
   isChamadoEscalonado,
 } from '../utils/formatters.js';
 import { apiRequest } from './apiClient.js';
-import { calcularImpactoLocal, readReceitaProtegidaMes } from './chamadosService.js';
+import {
+  calcularImpactoLocal,
+  readReceitaProtegidaMes,
+  roundCurrency,
+} from './chamadosService.js';
 import { readMockChamados } from './ocorrenciasService.js';
 
 const EXECUTIVO_PERFIS = new Set(['GERENTE', 'DIRETOR']);
-
-function roundCurrency(value) {
-  return Math.round((Number(value) || 0) * 100) / 100;
-}
+const MODULOS_OPERACIONAIS = new Set([
+  MODULOS.LOGISTICA_INSUMOS,
+  MODULOS.SUPORTE_OPERACIONAL,
+]);
 
 /**
- * Carrega KPIs consolidados e chamados com termômetro Perda vs. Ganho (GET /api/dashboard/executivo).
+ * Carrega KPIs consolidados e chamados operacionais com termômetro Perda vs. Ganho (GET /api/dashboard/executivo).
  */
 export async function buscarDashboardExecutivo() {
   return apiRequest('/dashboard/executivo', {
@@ -27,9 +31,7 @@ export async function buscarDashboardExecutivo() {
       }
 
       const chamados = readMockChamados();
-      const operacionais = chamados.filter(
-        (item) => item.modulo !== MODULOS.MELHORIAS_CONTINUAS,
-      );
+      const operacionais = chamados.filter((item) => MODULOS_OPERACIONAIS.has(item.modulo));
 
       const enriquecidos = operacionais
         .map((chamado) => {
