@@ -76,17 +76,32 @@ export function getNivelEscalonamentoLabel(nivel) {
   return NIVEL_LABEL_MAP[nivel] || `N${nivel || 1}`;
 }
 
+const STOPWORDS_CHAVE = new Set([
+  'de', 'da', 'do', 'das', 'dos',
+  'em', 'no', 'na', 'nos', 'nas',
+  'e', 'para', 'com',
+]);
+
 /**
  * Formata os minutos restantes de SLA e indica estado crítico.
- * @param {number|null|undefined} minutes
+ * @param {number|string|null|undefined} minutes
  * @returns {{ text: string, urgent: boolean }}
  */
 export function formatSlaRemaining(minutes) {
-  if (minutes === null || minutes === undefined || Number.isNaN(Number(minutes))) {
+  if (
+    minutes === null ||
+    minutes === undefined ||
+    (typeof minutes === 'string' && minutes.trim() === '')
+  ) {
     return { text: 'SLA ativo', urgent: false };
   }
 
-  const mins = Math.round(Number(minutes));
+  const numeric = Number(minutes);
+  if (!Number.isFinite(numeric)) {
+    return { text: 'SLA ativo', urgent: false };
+  }
+
+  const mins = Math.round(numeric);
   if (mins <= 0) {
     return { text: 'SLA vencido', urgent: true };
   }
@@ -109,13 +124,16 @@ export function formatSlaRemaining(minutes) {
  * @returns {string}
  */
 export function normalizeItemKey(value) {
-  return String(value || '')
+  const tokens = String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+  const significant = tokens.filter((token) => !STOPWORDS_CHAVE.has(token));
+  return (significant.length > 0 ? significant : tokens).join('_');
 }
 
 /**
