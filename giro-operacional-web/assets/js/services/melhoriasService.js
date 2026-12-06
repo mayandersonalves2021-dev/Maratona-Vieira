@@ -1,8 +1,18 @@
-import { getActiveSession, storage } from '../config/env.js';
+import { getActiveSession, storage, STORAGE_KEYS } from '../config/env.js';
+import { MODULOS, STATUS_CHAMADO } from '../utils/formatters.js';
 import { apiRequest, getApiMode } from './apiClient.js';
-import { readMockChamados, writeMockChamados } from './ocorrenciasService.js';
+import {
+  incrementSectorOccurrence,
+  readMockChamados,
+  writeMockChamados,
+} from './ocorrenciasService.js';
 
-export const MOCK_VOTOS_KEY = 'giro_mock_votos';
+export const MOCK_VOTOS_KEY = STORAGE_KEYS.MOCK_VOTOS;
+
+function normalizeChamadoId(chamadoId) {
+  if (chamadoId === null || chamadoId === undefined) return '';
+  return String(chamadoId).trim();
+}
 
 function readVotesRegistry() {
   const raw = storage.getItem(MOCK_VOTOS_KEY);
@@ -21,13 +31,24 @@ function writeVotesRegistry(registry) {
 }
 
 function buildVoteKey(chamadoId, mode = getApiMode()) {
-  return `${mode}:${chamadoId}`;
+  return `${mode}:${normalizeChamadoId(chamadoId)}`;
 }
 
-function recordVote(chamadoId, usuarioId, mode) {
+/**
+ * Registra o voto local de um usuário para um chamado no modo informado ('live' ou 'mock').
+ * @param {number|string} chamadoId
+ * @param {number|string} usuarioId
+ * @param {'live'|'mock'} [mode]
+ */
+export function registerLocalVote(chamadoId, usuarioId, mode = getApiMode()) {
+  const cleanId = normalizeChamadoId(chamadoId);
+  if (!cleanId || usuarioId === undefined || usuarioId === null) {
+    return;
+  }
+
   const registry = readVotesRegistry();
-  const key = buildVoteKey(chamadoId, mode);
-  const voters = registry[key] || [];
+  const key = buildVoteKey(cleanId, mode);
+  const voters = Array.isArray(registry[key]) ? registry[key] : [];
   if (!voters.includes(usuarioId)) {
     voters.push(usuarioId);
     registry[key] = voters;
@@ -41,9 +62,12 @@ function recordVote(chamadoId, usuarioId, mode) {
  * @returns {boolean}
  */
 export function usuarioJaApoiouLocal(chamadoId) {
+  const cleanId = normalizeChamadoId(chamadoId);
+  if (!cleanId) return false;
+
   const session = getActiveSession();
   const registry = readVotesRegistry();
-  const voters = registry[buildVoteKey(chamadoId)] || [];
+  const voters = registry[buildVoteKey(cleanId)] || [];
   return voters.includes(session.usuarioId);
 }
 
@@ -52,47 +76,37 @@ export function usuarioJaApoiouLocal(chamadoId) {
  * @param {number|string} chamadoId
  */
 export async function apoiarMelhoria(chamadoId) {
-  if (!chamadoId) {
+  const cleanId = normalizeChamadoId(chamadoId);
+  if (!cleanId) {
     throw new Error('Identificador da melhoria é obrigatório.');
   }
 
-  const result = await apiRequest(`/melhorias/${chamadoId}/apoiar`, {
+  const result = await apiRequest(`/melhorias/${encodeURIComponent(cleanId)}/apoiar`, {
     method: 'POST',
     mockHandler: () => {
       const session = getActiveSession();
       const chamados = readMockChamados();
-      const melhoria = chamados.find((item) => String(item.id) === String(chamadoId));
+      const melhoria = chamados.find((item) => String(item.id) === cleanId);
 
       if (!melhoria) {
         throw new Error('Melhoria não encontrada.');
       }
-      if (melhoria.modulo !== 'MELHORIAS_CONTINUAS') {
+      if (melhoria.modulo !== MODULOS.MELHORIAS_CONTINUAS) {
         throw new Error('Apenas itens do módulo Melhorias Contínuas podem receber apoio.');
       }
-      if (melhoria.status === 'RESOLVIDO') {
-        throw new Error('Esta melhoria já foi concluída e não aceita novos apoios.');
+      if (melhoria.status === STATUS_CHAMADO.RESOLVIDO || melhoria.statusMelhoria === 'Recusada') {
+        throw new Error('Esta melhoria não aceita novos apoios.');
       }
 
       const registry = readVotesRegistry();
-      const voters = registry[buildVoteKey(chamadoId, 'mock')] || [];
+      const voters = registry[buildVoteKey(cleanId, 'mock')] || [];
 
       if (voters.includes(session.usuarioId)) {
         throw new Error('Você já registrou apoio para esta melhoria.');
       }
 
-      recordVote(chamadoId, session.usuarioId, 'mock');
-
-      melhoria.totalOcorrencias += 1;
-      melhoria.contagemPorSetor = melhoria.contagemPorSetor || [];
-      const sectorEntry = melhoria.contagemPorSetor.find(
-        (entry) => entry.setor === session.setorNome,
-      );
-
-      if (sectorEntry) {
-        sectorEntry.quantidade += 1;
-      } else {
-        melhoria.contagemPorSetor.push({ setor: session.setorNome, quantidade: 1 });
-      }
+      registerLocalVote(cleanId, session.usuarioId, 'mock');
+      incrementSectorOccurrence(melhoria, session.setorNome);
 
       writeMockChamados(chamados);
       return {
@@ -104,7 +118,7 @@ export async function apoiarMelhoria(chamadoId) {
 
   if (getApiMode() === 'live') {
     const session = getActiveSession();
-    recordVote(chamadoId, session.usuarioId, 'live');
+    registerLocalVote(cleanId, session.usuarioId, 'live');
   }
 
   return result;
