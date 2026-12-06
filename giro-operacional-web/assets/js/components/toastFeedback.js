@@ -1,10 +1,37 @@
+export const DEFAULT_TOAST_DURATION_MS = 4200;
+
 let hideTimerId = null;
 
 const TYPE_CONFIG = {
-  success: { className: 'giro-toast--success', badge: '✓', defaultTitle: 'Sucesso' },
-  error: { className: 'giro-toast--error', badge: '!', defaultTitle: 'Atenção' },
-  info: { className: '', badge: 'i', defaultTitle: 'Aviso' },
+  success: {
+    className: 'giro-toast--success',
+    badge: '✓',
+    defaultTitle: 'Sucesso',
+    role: 'status',
+    ariaLive: 'polite',
+  },
+  error: {
+    className: 'giro-toast--error',
+    badge: '!',
+    defaultTitle: 'Atenção',
+    role: 'alert',
+    ariaLive: 'assertive',
+  },
+  info: {
+    className: '',
+    badge: 'i',
+    defaultTitle: 'Aviso',
+    role: 'status',
+    ariaLive: 'polite',
+  },
 };
+
+function clearHideTimer() {
+  if (hideTimerId !== null) {
+    clearTimeout(hideTimerId);
+    hideTimerId = null;
+  }
+}
 
 /**
  * Inicializa o listener de fechamento manual do toast após injeção de `partials/toast.html`.
@@ -26,9 +53,11 @@ export function hideToast() {
   const toastEl = document.getElementById('giro-toast');
   if (!toastEl) return;
 
-  if (hideTimerId !== null) {
-    clearTimeout(hideTimerId);
-    hideTimerId = null;
+  clearHideTimer();
+
+  const activeEl = document.activeElement;
+  if (activeEl && toastEl.contains(activeEl) && typeof activeEl.blur === 'function') {
+    activeEl.blur();
   }
 
   toastEl.classList.add('giro-toast--hidden');
@@ -60,9 +89,11 @@ export function showToast(input, fallbackType = 'info') {
 
   const type = options.type && TYPE_CONFIG[options.type] ? options.type : 'info';
   const cfg = TYPE_CONFIG[type];
-  const duration = Number.isFinite(options.duration) ? options.duration : 4200;
+  const duration = Number.isFinite(options.duration) ? options.duration : DEFAULT_TOAST_DURATION_MS;
 
   toastEl.classList.remove('giro-toast--hidden', 'giro-toast--success', 'giro-toast--error');
+  toastEl.setAttribute('role', cfg.role);
+  toastEl.setAttribute('aria-live', cfg.ariaLive);
   toastEl.setAttribute('aria-hidden', 'false');
   document.getElementById('giro-toast-close')?.setAttribute('tabindex', '0');
   if (cfg.className) {
@@ -73,10 +104,7 @@ export function showToast(input, fallbackType = 'info') {
   titleEl.textContent = options.title || cfg.defaultTitle;
   messageEl.textContent = options.message || '';
 
-  if (hideTimerId !== null) {
-    clearTimeout(hideTimerId);
-    hideTimerId = null;
-  }
+  clearHideTimer();
 
   if (duration > 0) {
     hideTimerId = setTimeout(() => {
