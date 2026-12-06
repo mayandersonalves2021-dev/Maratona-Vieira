@@ -44,7 +44,7 @@
         </div>
       </section>
 
-      <!-- Navegação dos 4 módulos operacionais -->
+      <!-- Navegação dos 4 módulos operacionais + Jornal da Loja -->
       <div role="tablist" aria-label="Módulos Operacionais" class="flex items-center gap-2.5 overflow-x-auto pb-1">
         <button
           id="tab-LOGISTICA_INSUMOS"
@@ -94,6 +94,24 @@
         >
           <span>4. Melhorias Contínuas</span>
         </button>
+        <button
+          id="tab-JORNAL_LOJA"
+          type="button"
+          role="tab"
+          class="tab-modulo"
+          data-modulo="JORNAL_LOJA"
+          aria-selected="false"
+          tabindex="-1"
+          aria-controls="modulo-container"
+        >
+          <span>5. Jornal da Loja</span>
+          <span
+            id="badge-jornal-nao-lidos"
+            class="badge-nao-lido hidden"
+            hidden
+            aria-label="jornais não lidos"
+          >0</span>
+        </button>
       </div>
 
       <!-- Container onde cada parcial de módulo é injetado -->
@@ -109,6 +127,7 @@
       </section>
     </main>
 
+    <div id="modal-jornal-container"></div>
     <div id="toast-container"></div>
 
     <script type="module" src="assets/js/pages/colaboradorPage.js"></script>
