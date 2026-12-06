@@ -28,6 +28,19 @@ function buildSetoresBadgesHtml(contagemPorSetor = []) {
     .join('');
 }
 
+const NIVEL_ENUM_MAP = {
+  N1_SUPERVISOR: 1,
+  N2_GERENCIA: 2,
+  N3_DIRETORIA: 3,
+};
+
+function resolveNivelNumero(nivelAtual) {
+  if (typeof nivelAtual === 'string' && NIVEL_ENUM_MAP[nivelAtual]) {
+    return NIVEL_ENUM_MAP[nivelAtual];
+  }
+  return Number(nivelAtual) || 1;
+}
+
 /**
  * Gera o HTML de um card consolidado de chamado agrupado.
  * @param {object} chamado
@@ -37,7 +50,7 @@ function buildSetoresBadgesHtml(contagemPorSetor = []) {
 export function buildCardChamadoAgrupadoHtml(chamado, options = {}) {
   const setores = Array.isArray(chamado.contagemPorSetor) ? chamado.contagemPorSetor : [];
   const totalOcorrencias = Number(chamado.totalOcorrencias) || setores.reduce((acc, s) => acc + (Number(s.quantidade) || 0), 0) || 1;
-  const nivelAtual = Number(chamado.nivelAtual) || 1;
+  const nivelAtual = resolveNivelNumero(chamado.nivelAtual);
   const isMelhoria = chamado.modulo === 'MELHORIAS_CONTINUAS';
   const isEscalonado = !isMelhoria && Boolean(chamado.escalonado || nivelAtual >= 2 || setores.length >= 2);
 
