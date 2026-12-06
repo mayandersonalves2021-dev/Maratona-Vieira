@@ -1,0 +1,11 @@
+# Build & artefatos gerados
+**/target/
+dist-release/
+*.log
+
+# IDEs e SO
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
