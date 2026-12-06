@@ -47,6 +47,7 @@ let currentSessionState = getActiveSession();
 let dashboardRequestSeq = 0;
 let activeDashboardAbortController = null;
 let cachedDashboardChamados = [];
+let hasLoadedDashboardOnce = false;
 
 function updateApiModeBadges() {
   const mode = getApiMode();
@@ -64,6 +65,7 @@ export function hideHeaderSectorSelector() {
   if (!wrapper) return;
 
   wrapper.classList.add('hidden');
+  wrapper.hidden = true;
   wrapper.setAttribute('aria-hidden', 'true');
 }
 
@@ -90,7 +92,7 @@ export async function syncUserContext() {
 
   try {
     const remoteContext = await buscarContextoUsuario();
-    if (remoteContext) {
+    if (remoteContext && getApiMode() === 'live') {
       const syncedSession = updateRemoteSessionContext(remoteContext);
       applySessionToHeader(syncedSession);
     }
@@ -118,7 +120,9 @@ export function renderRestrictedAccess(session = currentSessionState) {
 
   if (dashboardContent && restrictedSection) {
     dashboardContent.classList.add('hidden');
+    dashboardContent.hidden = true;
     restrictedSection.classList.remove('hidden');
+    restrictedSection.hidden = false;
   }
 
   if (!target) return;
@@ -144,7 +148,7 @@ export function renderRestrictedAccess(session = currentSessionState) {
           Ir para Central do Colaborador
         </a>
         <a href="index.html" class="btn-giro btn-giro--outline no-underline">
-          Trocar Perfil em index.html
+          Trocar Perfil
         </a>
       </div>
     </div>
@@ -204,10 +208,16 @@ function updateChamadosCountBadge(total) {
  * Aplica os filtros ativos na interface e renderiza a lista de impacto financeiro.
  * @param {Array<object>} [chamados]
  */
-export function applyFiltersAndRender(chamados = cachedDashboardChamados) {
+export function applyFiltersAndRender(chamados) {
+  const isUsingCached = chamados === undefined;
+  if (isUsingCached && !hasLoadedDashboardOnce) {
+    return;
+  }
+
+  const sourceChamados = isUsingCached ? cachedDashboardChamados : chamados;
   const listEl = document.getElementById('gerencia-lista-chamados');
   const filters = readActiveFilters();
-  const filtered = filterDashboardChamados(chamados, filters);
+  const filtered = filterDashboardChamados(sourceChamados, filters);
 
   updateChamadosCountBadge(filtered.length);
 
@@ -245,12 +255,13 @@ export async function loadDashboardData() {
   setRefreshButtonBusy(true);
 
   try {
-    const data = await buscarDashboardExecutivo();
+    const data = await buscarDashboardExecutivo({ signal: controller?.signal });
     if (seq !== dashboardRequestSeq || controller?.signal?.aborted) {
       return null;
     }
 
     cachedDashboardChamados = Array.isArray(data?.chamados) ? data.chamados : [];
+    hasLoadedDashboardOnce = true;
     renderKpis(data);
     applyFiltersAndRender(cachedDashboardChamados);
     updateApiModeBadges();
@@ -314,7 +325,7 @@ async function safeReloadDashboardAfterMutation(cardEl, fallbackButton) {
   }
 }
 
-async function handleStatusActionClick(button) {
+export async function handleStatusActionClick(button) {
   const chamadoId = button.dataset?.chamadoId;
   const novoStatus = button.dataset?.novoStatus;
   if (!chamadoId || !novoStatus || button.disabled) {
@@ -322,13 +333,14 @@ async function handleStatusActionClick(button) {
   }
 
   const cardEl =
-    button.closest('article, .card-agrupado, [data-chamado-id]') || button.parentElement;
+    button.closest('article.card-agrupado, article[data-chamado-id]') || button.parentElement;
   if (cardEl?.dataset?.updating === 'true') {
     return;
   }
 
   const observacaoInput = document.getElementById('gerencia-observacao-resolucao');
   const observacaoResolucao = String(observacaoInput?.value || '').trim();
+  const submittedObs = observacaoResolucao;
 
   setCardButtonsDisabled(cardEl, true, button);
 
@@ -344,7 +356,7 @@ async function handleStatusActionClick(button) {
     return;
   }
 
-  if (observacaoInput) {
+  if (observacaoInput && String(observacaoInput.value || '').trim() === submittedObs) {
     observacaoInput.value = '';
   }
 
