@@ -11,6 +11,9 @@ export const STORAGE_KEYS = Object.freeze({
   MOCK_CHAMADOS: 'giro_mock_chamados',
   MOCK_VOTOS: 'giro_mock_votos',
   MOCK_RECEITA_PROTEGIDA: 'giro_mock_receita_protegida',
+  JORNAL_PUBLICACOES: 'giro_jornal_publicacoes',
+  JORNAL_LIDOS: 'giro_jornal_lidos',
+  URGENCIA_SUPERVISOR: 'giro_urgencia_supervisor',
 });
 
 function withStorageFallback(localAction, memoryAction) {
