@@ -5,7 +5,11 @@
   --giro-laranja: #F96302;
   --giro-laranja-hover: #DF5600;
   --giro-laranja-soft: #FFF3EB;
+  --giro-orange-text: #B84300;
+  --giro-orange-action: #C2410C;
+  --giro-orange-action-hover: #A83608;
   --giro-petroleo: #0B3B3C;
+  --giro-petrol: var(--giro-petroleo);
   --giro-petroleo-hover: #082D2E;
   --giro-petroleo-soft: #E8F2F2;
   --giro-white: #FFFFFF;

@@ -5,6 +5,9 @@ const giroTailwindConfig = {
         giro: {
           orange: '#F96302',
           'orange-hover': '#DF5600',
+          'orange-text': '#B84300',
+          'orange-action': '#C2410C',
+          'orange-action-hover': '#A83608',
           'orange-soft': '#FFF3EB',
           petrol: '#0B3B3C',
           'petrol-hover': '#082D2E',
