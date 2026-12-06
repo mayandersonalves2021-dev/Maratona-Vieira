@@ -11,9 +11,10 @@ import {
   STATUS_CHAMADO,
   isChamadoEscalonado,
   normalizeItemKey,
+  resolveNivelNumero,
 } from '../utils/formatters.js';
 import { apiRequest, getApiMode } from './apiClient.js';
-import { registerLocalVote } from './melhoriasService.js';
+import { registerLocalVote, usuarioJaApoiouLocal } from './melhoriasService.js';
 
 export const MOCK_CHAMADOS_KEY = STORAGE_KEYS.MOCK_CHAMADOS;
 
@@ -159,10 +160,12 @@ function buildQueryString(filtros = {}) {
 
 /**
  * Consulta o contexto do usuário autenticado (GET /api/me).
+ * @param {{ signal?: AbortSignal }} [options]
  */
-export async function buscarContextoUsuario() {
+export async function buscarContextoUsuario({ signal } = {}) {
   const context = await apiRequest('/me', {
     method: 'GET',
+    signal,
     mockHandler: () => {
       const session = getActiveSession();
       return {
@@ -185,11 +188,13 @@ export async function buscarContextoUsuario() {
 /**
  * Lista os chamados agrupados com filtros opcionais (GET /api/chamados).
  * @param {{ modulo?: string, setor?: string, status?: string }} [filtros]
+ * @param {{ signal?: AbortSignal }} [options]
  */
-export async function listarChamados(filtros = {}) {
+export async function listarChamados(filtros = {}, { signal } = {}) {
   const qs = buildQueryString(filtros);
   return apiRequest(`/chamados${qs}`, {
     method: 'GET',
+    signal,
     mockHandler: () => {
       const chamados = readMockChamados();
       return chamados
@@ -211,9 +216,9 @@ export async function listarChamados(filtros = {}) {
 
 /**
  * Registra uma ocorrência no setor atual e aplica deduplicação multi-setor (POST /api/ocorrencias).
- * @param {{ modulo: string, itemChave?: string, titulo: string, observacao?: string }} payload
+ * @param {{ modulo: string, itemChave?: string, titulo: string, observacao?: string }} [payload]
  */
-export async function registrarOcorrencia({ modulo, itemChave, titulo, observacao = '' }) {
+export async function registrarOcorrencia({ modulo, itemChave, titulo, observacao = '' } = {}) {
   const cleanTitle = String(titulo || '').trim();
   if (!modulo) {
     throw new Error('Módulo operacional é obrigatório.');
@@ -243,6 +248,8 @@ export async function registrarOcorrencia({ modulo, itemChave, titulo, observaca
     observacao: String(observacao || '').trim(),
   };
 
+  const sessionSnapshot = getActiveSession();
+
   const result = await apiRequest('/ocorrencias', {
     method: 'POST',
     body: JSON.stringify(requestBody),
@@ -258,10 +265,19 @@ export async function registrarOcorrencia({ modulo, itemChave, titulo, observaca
       );
 
       if (existing) {
+        if (existing.modulo === MODULOS.MELHORIAS_CONTINUAS) {
+          if (existing.statusMelhoria === 'Recusada') {
+            throw new Error('Esta melhoria foi recusada e não aceita novos apoios.');
+          }
+          if (usuarioJaApoiouLocal(existing.id, session.usuarioId, 'mock')) {
+            throw new Error('Você já apoiou ou registrou esta melhoria.');
+          }
+        }
+
         incrementSectorOccurrence(existing, session.setorNome, requestBody.observacao);
 
         if (isChamadoEscalonado(existing)) {
-          existing.nivelAtual = Math.max(existing.nivelAtual || 1, 2);
+          existing.nivelAtual = Math.max(resolveNivelNumero(existing.nivelAtual), 2);
           existing.escalonado = true;
           if (existing.status === STATUS_CHAMADO.REPORTADO) {
             existing.status = STATUS_CHAMADO.EM_ACAO;
@@ -314,8 +330,7 @@ export async function registrarOcorrencia({ modulo, itemChave, titulo, observaca
     result?.id !== undefined &&
     result?.id !== null
   ) {
-    const session = getActiveSession();
-    registerLocalVote(result.id, session.usuarioId, 'live');
+    registerLocalVote(result.id, sessionSnapshot.usuarioId, 'live');
   }
 
   return result;
