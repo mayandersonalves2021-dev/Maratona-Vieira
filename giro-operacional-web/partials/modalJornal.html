@@ -1,0 +1,228 @@
+<div
+  id="giro-modal-jornal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-jornal-heading"
+  aria-hidden="true"
+  class="modal-giro-backdrop hidden"
+  hidden
+>
+  <div class="modal-giro-dialog">
+    <!-- Cabeçalho do modal -->
+    <div class="modal-giro-header">
+      <div class="min-w-0">
+        <span class="block text-[11px] font-mono uppercase tracking-wider font-semibold text-giro-orange-text">
+          Jornal da Loja
+        </span>
+        <h2
+          id="modal-jornal-heading"
+          class="m-0 mt-0.5 font-display font-bold text-lg text-giro-petrol leading-snug"
+        >
+          Publicação do Jornal
+        </h2>
+      </div>
+
+      <button
+        id="btn-modal-jornal-close"
+        type="button"
+        class="modal-giro-close"
+        aria-label="Fechar janela"
+      >
+        <span aria-hidden="true">✕</span>
+      </button>
+    </div>
+
+    <div class="modal-giro-body">
+      <!-- Painel 1: Leitura Completa -->
+      <section id="modal-jornal-view-leitura" class="space-y-4 hidden" hidden>
+        <div id="modal-jornal-leitura-body" class="space-y-4"></div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            id="btn-modal-leitura-editar"
+            type="button"
+            class="btn-giro btn-giro--outline btn-giro--sm hidden"
+            hidden
+          >
+            Editar publicação
+          </button>
+          <button
+            type="button"
+            class="btn-giro btn-giro--petrol btn-giro--sm js-modal-jornal-close"
+          >
+            Fechar
+          </button>
+        </div>
+      </section>
+
+      <!-- Painel 2: Criar / Editar Jornal -->
+      <section id="modal-jornal-view-form" class="hidden" hidden>
+        <form id="form-jornal" class="space-y-4">
+          <input type="hidden" id="jornal-form-id" name="id" value="" />
+
+          <div>
+            <label for="jornal-input-titulo" class="block text-xs font-semibold text-giro-petrol mb-1">
+              Título
+            </label>
+            <input
+              id="jornal-input-titulo"
+              name="titulo"
+              type="text"
+              maxlength="120"
+              placeholder="Sugestão atendida pela gestão (padrão se vazio)"
+              class="input-giro"
+            />
+          </div>
+
+          <div>
+            <label for="jornal-select-origem" class="block text-xs font-semibold text-giro-petrol mb-1">
+              Rastreabilidade / Tarefa de Origem
+            </label>
+            <select id="jornal-select-origem" name="origemChamadoId" class="input-giro">
+              <option value="">Comunicado geral (sem tarefa vinculada)</option>
+            </select>
+            <div id="jornal-origem-preview" class="mt-2"></div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label for="jornal-input-descricao" class="block text-xs font-semibold text-giro-petrol">
+                Descrição (opcional)
+              </label>
+              <span
+                id="jornal-descricao-counter"
+                aria-live="polite"
+                class="font-mono text-[11px] font-semibold text-slate-500"
+              >
+                0 / 500
+              </span>
+            </div>
+            <textarea
+              id="jornal-input-descricao"
+              name="descricao"
+              rows="4"
+              maxlength="500"
+              placeholder="Descreva a ação realizada pela gestão e o benefício para a operação da loja"
+              class="input-giro resize-y"
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="jornal-input-foto" class="block text-xs font-semibold text-giro-petrol mb-1">
+              Foto (opcional)
+            </label>
+            <input
+              id="jornal-input-foto"
+              name="foto"
+              type="file"
+              accept="image/*"
+              class="input-giro text-xs"
+            />
+
+            <div id="jornal-foto-preview-wrapper" class="mt-3 space-y-2 hidden" hidden>
+              <div class="jornal-foto-ampliada">
+                <img
+                  id="jornal-foto-preview"
+                  src=""
+                  alt="Pré-visualização da foto selecionada"
+                  class="max-h-56 w-full object-contain rounded-xl bg-slate-50"
+                />
+              </div>
+              <div class="flex justify-end">
+                <button
+                  id="btn-jornal-remover-foto"
+                  type="button"
+                  class="btn-giro btn-giro--outline btn-giro--sm"
+                >
+                  Remover foto
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              class="btn-giro btn-giro--outline js-modal-jornal-close"
+            >
+              Cancelar
+            </button>
+            <button
+              id="btn-jornal-submit"
+              type="submit"
+              class="btn-giro btn-giro--primary"
+            >
+              Publicar no Jornal
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Painel 3: Convite Pós-Resolução -->
+      <section id="modal-jornal-view-prompt" class="space-y-4 hidden" hidden>
+        <p class="m-0 text-sm font-medium text-giro-petrol leading-relaxed">
+          Chamado resolvido! Deseja publicar no Jornal para avisar os colaboradores?
+        </p>
+
+        <div id="modal-jornal-prompt-resumo"></div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            id="btn-modal-prompt-cancelar"
+            type="button"
+            class="btn-giro btn-giro--outline"
+          >
+            Agora não
+          </button>
+          <button
+            id="btn-modal-prompt-criar"
+            type="button"
+            class="btn-giro btn-giro--primary"
+          >
+            Criar Jornal agora
+          </button>
+        </div>
+      </section>
+
+      <!-- Painel 4: Urgência do Supervisor -->
+      <section id="modal-jornal-view-urgencia" class="space-y-4 hidden" hidden>
+        <p class="m-0 text-xs text-slate-600 leading-relaxed">
+          Sinalize este chamado como prioridade imediata para que a gerência dê atenção urgente no Painel Executivo.
+        </p>
+
+        <div id="modal-urgencia-resumo"></div>
+
+        <div>
+          <label for="urgencia-input-motivo" class="block text-xs font-semibold text-giro-petrol mb-1">
+            Motivo da urgência (opcional)
+          </label>
+          <textarea
+            id="urgencia-input-motivo"
+            name="motivo"
+            rows="3"
+            maxlength="300"
+            placeholder="Descreva brevemente o impacto ou urgência para a gerência (opcional)"
+            class="input-giro resize-none"
+          ></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            id="btn-modal-urgencia-cancelar"
+            type="button"
+            class="btn-giro btn-giro--outline"
+          >
+            Cancelar
+          </button>
+          <button
+            id="btn-modal-urgencia-confirmar"
+            type="button"
+            class="btn-giro btn-giro--primary"
+          >
+            Enviar Urgência à Gerência
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
