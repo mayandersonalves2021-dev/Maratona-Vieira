@@ -175,6 +175,40 @@ function buildAcoesGerenciaisHtml(chamado) {
 }
 
 /**
+ * Monta o destaque compacto de urgência sinalizada pelo Supervisor quando há motivo ou autor.
+ * @param {object} chamado
+ * @param {boolean} isUrgenciaAtiva
+ * @returns {string}
+ */
+function buildUrgenciaSupervisorHtml(chamado, isUrgenciaAtiva) {
+  if (!isUrgenciaAtiva) {
+    return '';
+  }
+
+  const urgenciaInfo =
+    chamado?.urgenciaInfo && typeof chamado.urgenciaInfo === 'object'
+      ? chamado.urgenciaInfo
+      : null;
+  const supervisorNome = String(urgenciaInfo?.supervisorNome || '').trim();
+  const motivo = String(urgenciaInfo?.motivo || '').trim();
+
+  if (!supervisorNome && !motivo) {
+    return '';
+  }
+
+  const autorLabel = supervisorNome || 'Supervisor';
+  const texto = motivo
+    ? `Urgência sinalizada por ${autorLabel}: ${motivo}`
+    : `Urgência sinalizada por ${autorLabel}`;
+
+  return `
+    <p class="m-0 text-xs font-medium text-red-900 bg-red-50/90 border border-red-200 rounded-lg px-3 py-2 leading-relaxed break-words">
+      ${escapeHtml(texto)}
+    </p>
+  `;
+}
+
+/**
  * Gera o HTML de um card executivo de impacto financeiro (Perda vs Ganho).
  * @param {object} chamado
  * @returns {string}
@@ -193,7 +227,9 @@ export function buildCardImpactoFinanceiroHtml(chamado = {}) {
 
   const modulo = item.modulo || MODULOS.LOGISTICA_INSUMOS;
   const isMelhoria = modulo === MODULOS.MELHORIAS_CONTINUAS;
-  const isEscalonado = isChamadoEscalonado(item);
+  const isUrgenciaAtiva =
+    item.urgenciaSupervisor === true && item.status !== STATUS_CHAMADO.RESOLVIDO;
+  const isEscalonado = isChamadoEscalonado(item) || isUrgenciaAtiva;
   const nivelNumero = resolveNivelNumero(item.nivelAtual);
   const nivelLabel = getNivelEscalonamentoLabel(item.nivelAtual ?? nivelNumero);
   const statusMeta = getStatusMeta(item.status);
@@ -213,6 +249,11 @@ export function buildCardImpactoFinanceiroHtml(chamado = {}) {
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="status-pill ${escapeHtml(statusMeta.className)}">${escapeHtml(statusMeta.label)}</span>
+            ${
+              isUrgenciaAtiva
+                ? '<span class="badge-urgencia-supervisor">Urgência • Supervisor</span>'
+                : ''
+            }
             ${
               isEscalonado
                 ? `<span class="status-pill status-pill--escalonado">Escalonado • ${escapeHtml(nivelLabel)}</span>`
@@ -239,6 +280,8 @@ export function buildCardImpactoFinanceiroHtml(chamado = {}) {
       </div>
 
       ${buildComparativoFinanceiroHtml(item)}
+
+      ${buildUrgenciaSupervisorHtml(item, isUrgenciaAtiva)}
 
       ${
         ultimaObs
