@@ -34,54 +34,71 @@
 
         <div class="flex items-center gap-3 shrink-0">
           <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-center">
-            <span id="resumo-total-abertos" class="block font-mono font-bold text-lg text-giro-petrol">0</span>
+            <span id="resumo-total-abertos" aria-live="polite" class="block font-mono font-bold text-lg text-giro-petrol">0</span>
             <span class="block text-[11px] font-medium text-slate-500">Em aberto</span>
           </div>
           <div class="px-3.5 py-2 rounded-xl bg-giro-orange-soft border border-giro-orange/25 text-center">
-            <span id="resumo-escalonados" class="block font-mono font-bold text-lg text-giro-orange">0</span>
+            <span id="resumo-escalonados" aria-live="polite" class="block font-mono font-bold text-lg text-giro-orange">0</span>
             <span class="block text-[11px] font-medium text-giro-orange-hover">Escalonados</span>
           </div>
         </div>
       </section>
 
       <!-- Navegação dos 4 módulos operacionais -->
-      <nav aria-label="Módulos Operacionais" class="flex items-center gap-2.5 overflow-x-auto pb-1">
+      <div role="tablist" aria-label="Módulos Operacionais" class="flex items-center gap-2.5 overflow-x-auto pb-1">
         <button
+          id="tab-LOGISTICA_INSUMOS"
           type="button"
+          role="tab"
           class="tab-modulo tab-modulo--active"
           data-modulo="LOGISTICA_INSUMOS"
-          aria-pressed="true"
+          aria-selected="true"
+          aria-controls="modulo-container"
         >
           <span>1. Logística &amp; Insumos</span>
         </button>
         <button
+          id="tab-SUPORTE_OPERACIONAL"
           type="button"
+          role="tab"
           class="tab-modulo"
           data-modulo="SUPORTE_OPERACIONAL"
-          aria-pressed="false"
+          aria-selected="false"
+          aria-controls="modulo-container"
         >
           <span>2. Suporte Operacional</span>
         </button>
         <button
+          id="tab-FEEDBACK_DEMANDA"
           type="button"
+          role="tab"
           class="tab-modulo"
           data-modulo="FEEDBACK_DEMANDA"
-          aria-pressed="false"
+          aria-selected="false"
+          aria-controls="modulo-container"
         >
           <span>3. Feedbacks &amp; Demanda</span>
         </button>
         <button
+          id="tab-MELHORIAS_CONTINUAS"
           type="button"
+          role="tab"
           class="tab-modulo"
           data-modulo="MELHORIAS_CONTINUAS"
-          aria-pressed="false"
+          aria-selected="false"
+          aria-controls="modulo-container"
         >
           <span>4. Melhorias Contínuas</span>
         </button>
-      </nav>
+      </div>
 
       <!-- Container onde cada parcial de módulo é injetado -->
-      <section id="modulo-container" class="min-h-[20rem]">
+      <section
+        id="modulo-container"
+        role="tabpanel"
+        aria-labelledby="tab-LOGISTICA_INSUMOS"
+        class="min-h-[20rem]"
+      >
         <div class="card-agrupado text-center py-10 text-sm text-slate-500">
           Carregando módulo operacional...
         </div>

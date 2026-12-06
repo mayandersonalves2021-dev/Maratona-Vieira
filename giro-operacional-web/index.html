@@ -62,13 +62,9 @@
               </label>
               <select
                 id="entry-setor-select"
-                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-giro-petrol focus:outline-none focus:ring-2 focus:ring-giro-orange"
+                class="input-giro font-semibold text-giro-petrol cursor-pointer"
               >
-                <option value="Padaria">Padaria (Ana Paula)</option>
-                <option value="Frios">Frios (Carlos Silva)</option>
-                <option value="Caixas">Caixas (Mariana Costa)</option>
-                <option value="Hortifruti">Hortifruti (João Mendes)</option>
-                <option value="Entrada">Entrada (Lucas Rocha)</option>
+                <option value="">Carregando setores...</option>
               </select>
             </div>
           </div>
@@ -108,45 +104,92 @@
         <div>
           <p class="m-0 text-sm font-semibold text-giro-petrol">Modo de comunicação com o Backend</p>
           <p class="m-0 text-xs text-slate-600">
-            Por padrão tenta <code class="font-mono">http://localhost:8080/api</code> e usa simulação local automaticamente se a API estiver offline.
+            Por padrão tenta <code id="entry-api-url" class="font-mono">---</code> e usa simulação local automaticamente se a API estiver offline.
           </p>
         </div>
-        <label class="inline-flex items-center gap-2 text-xs font-semibold text-giro-petrol cursor-pointer shrink-0">
-          <input id="toggle-force-mock" type="checkbox" class="w-4 h-4 accent-[#F96302]" />
+        <label
+          for="toggle-force-mock"
+          class="inline-flex items-center gap-2 text-xs font-semibold text-giro-petrol cursor-pointer shrink-0"
+        >
+          <input id="toggle-force-mock" type="checkbox" class="w-4 h-4 accent-giro-orange" />
           Forçar modo demo offline
         </label>
       </div>
     </main>
 
     <script type="module">
-      import { getActiveSession, setActiveSector, storage } from './assets/js/config/env.js';
+      import {
+        DEMO_SECTORS,
+        ENV,
+        STORAGE_KEYS,
+        getActiveSession,
+        getForceMock,
+        setActiveSector,
+        setForceMock,
+        storage,
+      } from './assets/js/config/env.js';
+
+      const GERENCIA_SESSION = Object.freeze({
+        SETOR: 'Entrada',
+        USUARIO_ID: 5,
+        USUARIO_NOME: 'Fernanda Souza (Ger.)',
+        PERFIL: 'GERENTE',
+        TOKEN: 'token-gerente-loja',
+      });
 
       const setorSelect = document.getElementById('entry-setor-select');
       const btnColaborador = document.getElementById('btn-entrar-colaborador');
       const btnGerencia = document.getElementById('btn-entrar-gerencia');
       const forceMockCheckbox = document.getElementById('toggle-force-mock');
+      const apiUrlEl = document.getElementById('entry-api-url');
 
-      const session = getActiveSession();
-      if (setorSelect && session.setorNome) {
-        setorSelect.value = session.setorNome;
+      function renderSectorOptions(selectEl, sectors, selectedSectorName) {
+        if (!selectEl) return;
+
+        const options = sectors.map((sector) => {
+          const option = document.createElement('option');
+          option.value = sector.nome;
+          const demoSuffix = sector.hasBackendToken ? '' : ' (Demo)';
+          option.textContent = `${sector.usuarioNome} — ${sector.nome}${demoSuffix}`;
+          return option;
+        });
+
+        selectEl.replaceChildren(...options);
+
+        const hasMatch = sectors.some((sector) => sector.nome === selectedSectorName);
+        if (hasMatch) {
+          selectEl.value = selectedSectorName;
+        } else if (sectors.length > 0) {
+          selectEl.value = sectors[0].nome;
+        }
       }
 
+      if (apiUrlEl) {
+        apiUrlEl.textContent = ENV.API_BASE_URL;
+      }
+
+      const session = getActiveSession();
+      renderSectorOptions(setorSelect, DEMO_SECTORS, session.setorNome);
+
       if (forceMockCheckbox) {
-        forceMockCheckbox.checked = storage.getItem('giro_force_mock') === 'true';
+        forceMockCheckbox.checked = getForceMock();
         forceMockCheckbox.addEventListener('change', () => {
-          storage.setItem('giro_force_mock', forceMockCheckbox.checked ? 'true' : 'false');
+          forceMockCheckbox.checked = setForceMock(forceMockCheckbox.checked);
         });
       }
 
       btnColaborador?.addEventListener('click', () => {
-        setActiveSector(setorSelect?.value || 'Padaria');
+        const fallbackSector = DEMO_SECTORS[0]?.nome || 'Padaria';
+        setActiveSector(setorSelect?.value || fallbackSector);
         window.location.href = 'colaborador.html';
       });
 
       btnGerencia?.addEventListener('click', () => {
-        storage.setItem('giro_perfil', 'GERENTE');
-        storage.setItem('giro_token', 'token-gerente-loja');
-        storage.setItem('giro_usuario_nome', 'Gerência Loja');
+        storage.setItem(STORAGE_KEYS.SETOR, GERENCIA_SESSION.SETOR);
+        storage.setItem(STORAGE_KEYS.USUARIO_ID, GERENCIA_SESSION.USUARIO_ID);
+        storage.setItem(STORAGE_KEYS.USUARIO_NOME, GERENCIA_SESSION.USUARIO_NOME);
+        storage.setItem(STORAGE_KEYS.PERFIL, GERENCIA_SESSION.PERFIL);
+        storage.setItem(STORAGE_KEYS.TOKEN, GERENCIA_SESSION.TOKEN);
         window.location.href = 'gerencia.html';
       });
     </script>
