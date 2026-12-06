@@ -3,7 +3,7 @@
   <section class="lg:col-span-5 card-agrupado space-y-4">
     <div>
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange">
+        <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange-text">
           Módulo 2 • Prioridade Imediata
         </span>
         <span class="sla-chip sla-chip--urgente">SLA curto (15 min)</span>
@@ -65,14 +65,14 @@
 
       <div>
         <label for="suporte-titulo" class="block text-xs font-semibold text-giro-petrol mb-1">
-          Situação operacional *
+          Situação operacional <span aria-hidden="true">*</span>
         </label>
         <input
           id="suporte-titulo"
           name="titulo"
           type="text"
           required
-          maxlength="140"
+          maxlength="160"
           placeholder="Ex.: Fila longa nos caixas rápidos"
           class="input-giro"
         />
@@ -104,7 +104,7 @@
       <h3 class="m-0 font-display font-bold text-base text-giro-petrol">
         Alertas em Andamento — Suporte Operacional
       </h3>
-      <span id="suporte-count" class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">
+      <span id="suporte-count" aria-live="polite" class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">
         0 alertas
       </span>
     </div>
