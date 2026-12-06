@@ -1,0 +1,66 @@
+<div class="space-y-5">
+  <!-- Cabeçalho e controles do Módulo 5 -->
+  <section class="card-agrupado space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div class="min-w-0">
+        <span class="text-xs font-mono uppercase tracking-wider font-semibold text-giro-orange-text">
+          Módulo 5 • Jornal da Loja
+        </span>
+        <h2 class="mt-1 mb-1 font-display font-bold text-lg text-giro-petrol">
+          Melhorias e sugestões atendidas pela gestão
+        </h2>
+        <p class="m-0 text-xs text-slate-600 leading-relaxed max-w-2xl">
+          Acompanhe as melhorias implementadas na loja a partir dos chamados e sugestões da equipe, com foto, descrição e rastreabilidade completa.
+        </p>
+      </div>
+
+      <div class="shrink-0 flex items-center gap-2">
+        <button
+          id="btn-novo-jornal"
+          type="button"
+          class="btn-giro btn-giro--primary btn-giro--sm hidden"
+          hidden
+        >
+          + Novo Jornal
+        </button>
+      </div>
+    </div>
+
+    <!-- Filtros rápidos e contador -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar publicações do Jornal">
+        <button
+          id="btn-jornal-filtro-todos"
+          type="button"
+          class="jornal-filter-btn jornal-filter-btn--active"
+          data-jornal-filter="todos"
+          aria-pressed="true"
+        >
+          Todos
+        </button>
+        <button
+          id="btn-jornal-filtro-nao-lidos"
+          type="button"
+          class="jornal-filter-btn"
+          data-jornal-filter="nao-lidos"
+          aria-pressed="false"
+        >
+          Não lidos
+        </button>
+      </div>
+
+      <span
+        id="jornal-count"
+        aria-live="polite"
+        class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700"
+      >
+        0 publicações
+      </span>
+    </div>
+  </section>
+
+  <!-- Feed de publicações do Jornal -->
+  <section aria-label="Publicações do Jornal da Loja">
+    <div id="lista-jornais" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+  </section>
+</div>
