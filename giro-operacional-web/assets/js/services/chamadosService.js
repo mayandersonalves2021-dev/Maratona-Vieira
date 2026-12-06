@@ -36,6 +36,61 @@ export function roundCurrency(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
 }
 
+/**
+ * Calcula o multiplicador de ROI (Perda / Custo) com 1 casa decimal.
+ * @param {number|string|null|undefined} perdaEstimadaReais
+ * @param {number|string|null|undefined} custoReposicaoRef
+ * @returns {number}
+ */
+export function calcularRoiMultiplicador(perdaEstimadaReais, custoReposicaoRef) {
+  const perda = Number(perdaEstimadaReais);
+  const custo = Number(custoReposicaoRef);
+  if (!Number.isFinite(perda) || !Number.isFinite(custo) || custo <= 0 || perda < 0) {
+    return 0;
+  }
+  return Math.round((perda / custo) * 10) / 10;
+}
+
+/**
+ * Normaliza o DTO ImpactoFinanceiroResponse do backend garantindo campos numéricos e ROI.
+ * @param {object|null|undefined} raw
+ * @returns {object}
+ */
+export function normalizeImpactoResponse(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const perdaEstimadaReais = roundCurrency(source.perdaEstimadaReais);
+  const custoReposicaoRef = roundCurrency(source.custoReposicaoRef);
+  const rawReceita = source.receitaProtegidaReais;
+  const receitaProtegidaReais =
+    rawReceita !== null &&
+    rawReceita !== undefined &&
+    rawReceita !== '' &&
+    typeof rawReceita !== 'boolean' &&
+    Number.isFinite(Number(rawReceita))
+      ? roundCurrency(rawReceita)
+      : roundCurrency(Math.max(0, perdaEstimadaReais - custoReposicaoRef));
+
+  const rawRoi = source.roiMultiplicador ?? source.roi;
+  const roiMultiplicador =
+    rawRoi !== null &&
+    rawRoi !== undefined &&
+    rawRoi !== '' &&
+    typeof rawRoi !== 'boolean' &&
+    Number.isFinite(Number(rawRoi)) &&
+    Number(rawRoi) >= 0
+      ? Math.round(Number(rawRoi) * 10) / 10
+      : calcularRoiMultiplicador(perdaEstimadaReais, custoReposicaoRef);
+
+  return {
+    ...source,
+    perdaEstimadaReais,
+    custoReposicaoRef,
+    receitaProtegidaReais,
+    roi: roiMultiplicador,
+    roiMultiplicador,
+  };
+}
+
 function normalizeId(chamadoId) {
   if (chamadoId === null || chamadoId === undefined || typeof chamadoId === 'boolean') {
     return '';
@@ -131,8 +186,7 @@ export function calcularImpactoLocal(chamado) {
 
   const perdaEstimadaReais = roundCurrency(perdaTotal);
   const custoReposicaoRef = roundCurrency(custoTotal);
-  const roiMultiplicador =
-    custoReposicaoRef > 0 ? Math.round((perdaEstimadaReais / custoReposicaoRef) * 10) / 10 : 0;
+  const roiMultiplicador = calcularRoiMultiplicador(perdaEstimadaReais, custoReposicaoRef);
   const receitaProtegidaReais = roundCurrency(Math.max(0, perdaEstimadaReais - custoReposicaoRef));
 
   return {
@@ -163,6 +217,7 @@ export async function atualizarStatusChamado(
   }
 
   const body = {
+    status: novoStatus,
     novoStatus,
     observacaoResolucao: String(observacaoResolucao || '').trim(),
   };
@@ -223,7 +278,7 @@ export async function buscarImpactoChamado(chamadoId, { signal } = {}) {
     throw new Error('Identificador do chamado é obrigatório.');
   }
 
-  return apiRequest(`/chamados/${encodeURIComponent(cleanId)}/impacto`, {
+  const response = await apiRequest(`/chamados/${encodeURIComponent(cleanId)}/impacto`, {
     method: 'GET',
     signal,
     mockHandler: () => {
@@ -241,4 +296,6 @@ export async function buscarImpactoChamado(chamadoId, { signal } = {}) {
       return calcularImpactoLocal(chamado);
     },
   });
+
+  return normalizeImpactoResponse(response);
 }
